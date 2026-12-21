@@ -29,6 +29,7 @@ from backend.pipeline.view import (
     load_view,
     tally_by_org,
 )
+from backend.utils import places
 from backend.utils.dates import EASTERN
 
 HAS_PAGE = (FRONTEND_DIST / "index.html").is_file()  # is the React app built?
@@ -48,6 +49,13 @@ class CompanyToggle(BaseModel):
 
     name: str
     enabled: bool
+
+
+class CompanyDefaultWorkplace(BaseModel):
+    """The body of POST /api/companies/default_workplace."""
+
+    name: str
+    workplace: str  # "Remote", "Onsite", "Hybrid", or "" for none
 
 
 class CompanyRename(BaseModel):
@@ -94,14 +102,23 @@ refresh_state = Refresh()
 _lock = threading.Lock()
 
 
-def job_row(job: CleanJob) -> dict[str, str | None]:
+def job_row(job: CleanJob, default_workplace: str = "") -> dict[str, str | bool | None]:
+    """`default_workplace` is the company's default, if it has one. It stands in for a
+    job that doesn't say, and so does "Omitted"; the page shows both in italics."""
+    workplace = job.workplace
+    if default_workplace and workplace in ("", places.OMITTED):
+        workplace = default_workplace
+        assumed = True
+    else:
+        assumed = workplace == places.OMITTED
     return {
         "ats": job.ats,
         "company": job.org_name,
         "title": job.title,
         "url": job.url,
         "location": "; ".join(job.places),
-        "workplace": job.workplace,
+        "workplace": workplace,
+        "assumed": assumed,
         "posted": job.posted.strftime("%Y-%m-%d"),
     }
 
@@ -136,6 +153,7 @@ def companies_view() -> dict[str, Any]:
                 "filtered": t.filtered,
                 "eligible": t.eligible,
                 "enabled": o["enabled"],
+                "default_workplace": o["default_workplace"],
                 "seconds": seconds.get(o["name"]),
             }
         )
@@ -227,7 +245,12 @@ async def bad_request(_: Request, e: RequestValidationError):
 # database work inside.
 @app.get("/api/jobs")
 def jobs():
-    return [job_row(j) for j in load_view()]
+    defaults = {
+        o["name"]: o["default_workplace"]
+        for o in database.load_orgs()
+        if o["default_workplace"]
+    }
+    return [job_row(j, defaults.get(j.org_name, "")) for j in load_view()]
 
 
 @app.get("/api/filters")
@@ -262,6 +285,15 @@ def get_companies():
 def post_company(toggle: CompanyToggle):
     if not database.set_enabled(toggle.name, toggle.enabled):
         raise FilterError(f"Unknown company {toggle.name!r}")
+    return companies_view()
+
+
+@app.post("/api/companies/default_workplace")
+def set_default_workplace(edit: CompanyDefaultWorkplace):
+    if edit.workplace not in ("", *places.MODE_PATTERNS):
+        raise FilterError(f"Unknown workplace {edit.workplace!r}")
+    if not database.set_default_workplace(edit.name, edit.workplace):
+        raise FilterError(f"Unknown company {edit.name!r}")
     return companies_view()
 
 

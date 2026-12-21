@@ -1,0 +1,130 @@
+/* Filters tab: a folded tree, a header row per company, entries underneath when open */
+.group-row {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.group-row td {
+  background: var(--surface);
+}
+
+.group-row:hover td {
+  background: var(--border);
+}
+
+/* Freeze panes: an open company's line stays pinned under the header while its
+   filters scroll (it lets go when the next company arrives: each has its own table) */
+.group-row.open td {
+  position: sticky;
+  top: var(--head-h, 2.3rem);
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.arrow {
+  width: 1em;
+  color: var(--muted);
+}
+
+td.muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* centered values */
+td.type,
+.group-row td:nth-child(2),
+tr.sub td {
+  text-align: center;
+}
+
+/* a filter's type (Title, Location...) */
+td.type {
+  color: var(--muted);
+}
+
+/* the excluded phrases themselves stay left-aligned */
+td.kw {
+  text-align: left;
+}
+
+/* the sub-heading under an open company: Filter type | Excluded phrases */
+tr.sub td {
+  background: var(--bg);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+tr.sub:hover,
+tr.blank:hover,
+tr.add-row:hover {
+  background: none;
+}
+
+/* the line for typing a new phrase under an open company */
+.add-row select,
+.add-row input {
+  min-width: 0;
+  padding: 0.1rem 0.4rem;
+  font: inherit;
+  text-align: center;
+  text-align-last: center;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.add-row select {
+  width: 100%;
+}
+
+.add-row input {
+  text-align: left;
+}
+
+.add-row .btn {
+  padding: 0.1rem 0.7rem;
+  font-size: 0.9rem;
+}
+
+.add-row .btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Edit / Cancel / Save (and Discard) at the right edge of the Filters heading */
+.head-actions {
+  position: absolute;
+  top: 50%;
+  right: 0.9rem;
+  display: flex;
+  gap: 0.4rem;
+  transform: translateY(-50%);
+}
+
+.head-actions .btn {
+  padding: 0.1rem 0.7rem;
+  font-size: 0.8rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.status.head-count {
+  margin-left: 0;
+}

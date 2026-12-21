@@ -7,6 +7,7 @@ export type Job = {
   url: string | null;
   location: string;
   workplace: string | null;
+  assumed: boolean; // workplace is "Omitted" or the company's default, shown in italics
   posted: string;
 };
 
@@ -47,6 +48,7 @@ export type Company = {
   filtered: number; // dropped in cleanup (contract, intern...) or by your filters
   eligible: number; // what the Jobs tab can show
   enabled: boolean; // false = hidden from Home
+  default_workplace: string; // "Remote" / "Onsite" / "Hybrid" for jobs that don't say, "" = none
   seconds: number | null; // how long its last pull took, null = not timed yet
 };
 

@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { createPortal } from 'react-dom'
-import { getJSON, postJSON, type CompaniesResponse } from '../api'
-import { ResizableTable, type Col } from '../components/ResizableTable'
-import { byText, fmt } from '../lib'
-import type { HeaderSlots } from './JobsTab'
+import { getJSON, postJSON, type CompaniesResponse } from '../../api'
+import { HeaderPortal, type HeaderSlots } from '../../components/HeaderPortal'
+import { ResizableTable, type Col } from '../../components/ResizableTable'
+import { SortButton } from '../../components/SortButton'
+import { useLoadWhenShown } from '../../hooks/useLoadWhenShown'
+import { ariaSort, byText, fmt } from '../../lib'
+import './orgs.css'
 
 type SortKey = 'name' | 'ats' | 'found' | 'too_old' | 'non_us' | 'filtered' | 'eligible' | 'seconds'
 type CompanyCol = Col & { key: SortKey }
@@ -29,16 +31,19 @@ function duration(seconds: number | null) {
   return `${Math.floor(whole / 60)}m ${whole % 60}s`
 }
 
+// what a company's default workplace can be; '' = none, so its jobs stay "Omitted"
+const WORKPLACES = ['Remote', 'Onsite', 'Hybrid']
+
 type Props = {
   visible: boolean
-  onChanged: () => void // the jobs on Home changed
+  onChanged: () => void // the jobs on the Jobs tab changed
   slots: HeaderSlots // spots in the page header that this tab draws into
 }
 
 export function OrgsTab({ visible, onChanged, slots }: Props) {
-  const [data, setData] = useState<CompaniesResponse | null>(null) // null = not loaded yet
-  const loaded = useRef(false)
-  const [loadFailed, setLoadFailed] = useState(false)
+  // null until the first read; read again each time the tab is shown so counts follow
+  // pulls and filter edits
+  const { data, setData, loadFailed } = useLoadWhenShown<CompaniesResponse>('/api/companies', visible)
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'name', dir: 1 })
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
@@ -48,28 +53,11 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   const [editing, setEditing] = useState(false)
   const [renames, setRenames] = useState<Record<string, string>>({})
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
+  const [defaults, setDefaults] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-
-  // read once at start so the first visit isn't empty, then again each time the tab
-  // is shown, so counts follow pulls and filter edits
-  useEffect(() => {
-    if (!visible && loaded.current) return
-    let stale = false
-    getJSON<CompaniesResponse>('/api/companies')
-      .then((res) => {
-        if (stale) return
-        loaded.current = true
-        setData(res)
-        setLoadFailed(false)
-      })
-      .catch((err) => {
-        console.error(err)
-        if (!stale) setLoadFailed(true)
-      })
-    return () => {
-      stale = true
-    }
-  }, [visible])
+  // the company whose pencil was clicked, shown in the pop-out window
+  const [editRow, setEditRow] = useState<string | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
 
   const fail = (err: unknown) =>
     setResult({ text: err instanceof Error ? err.message : String(err), failed: true })
@@ -98,6 +86,7 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   function startEditing() {
     setRenames({})
     setRemoved(new Set())
+    setDefaults({})
     setName('')
     setUrl('')
     setResult({ text: '', failed: false })
@@ -109,20 +98,34 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     setResult({ text: '', failed: false })
     setRenames({})
     setRemoved(new Set())
+    setDefaults({})
     setName('')
     setUrl('')
+  }
+
+  function openRow(company: string) {
+    setEditRow(company)
+    dialog.current?.showModal()
+  }
+
+  function deleteRow(company: string) {
+    setRemoved((s) => new Set(s).add(company))
+    dialog.current?.close()
   }
 
   const changedNames = Object.entries(renames).filter(
     ([old, now]) => !removed.has(old) && now.trim() !== old,
   )
+  const changedDefaults = (data?.companies ?? []).filter(
+    (c) => !removed.has(c.name) && (defaults[c.name] ?? c.default_workplace) !== c.default_workplace,
+  )
   const adding = name.trim() !== '' || url.trim() !== '' // a company typed in the add row
-  const dirty = removed.size > 0 || changedNames.length > 0 || adding
+  const dirty = removed.size > 0 || changedNames.length > 0 || changedDefaults.length > 0 || adding
 
   async function save() {
     if (saving) return
     if (changedNames.some(([, now]) => !now.trim())) {
-      fail(new Error("A company can't have a blank name. Fill it in, or remove it with the ✕."))
+      fail(new Error("A company can't have a blank name. Fill it in, or delete it from its pencil."))
       return
     }
     if (adding && (!name.trim() || !url.trim())) {
@@ -147,6 +150,13 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     try {
       for (const name of gone) {
         last = await postJSON<CompaniesResponse>('/api/companies/delete', { name })
+        done++
+      }
+      for (const c of changedDefaults) {
+        last = await postJSON<CompaniesResponse>('/api/companies/default_workplace', {
+          name: c.name,
+          workplace: defaults[c.name],
+        })
         done++
       }
       for (const [name, new_name] of changedNames) {
@@ -207,34 +217,26 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
 
   return (
     <>
-      {visible &&
-        slots.status &&
-        createPortal(
-          <span className={'status' + (result.failed ? ' error' : '')} aria-live="polite">
-            {statusText}
-          </span>,
-          slots.status,
+      <HeaderPortal slot={slots.status} visible={visible}>
+        <span className={'status' + (result.failed ? ' error' : '')} aria-live="polite">
+          {statusText}
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot={slots.refresh} visible={visible}>
+        {editing && dirty && (
+          <button type="button" className="btn" disabled={saving} onClick={discard}>
+            Discard
+          </button>
         )}
-      {visible &&
-        slots.refresh &&
-        createPortal(
-          <>
-            {editing && dirty && (
-              <button type="button" className="btn" disabled={saving} onClick={discard}>
-                Discard
-              </button>
-            )}
-            <button
-              type="button"
-              className={'btn' + (editing && dirty ? ' primary' : '')}
-              disabled={saving || (!editing && !data)}
-              onClick={editing ? (dirty ? () => void save() : discard) : startEditing}
-            >
-              {saving ? 'Saving…' : editing ? (dirty ? 'Save' : 'Done') : 'Edit'}
-            </button>
-          </>,
-          slots.refresh,
-        )}
+        <button
+          type="button"
+          className={'btn' + (editing && dirty ? ' primary' : '')}
+          disabled={saving || (!editing && !data)}
+          onClick={editing ? (dirty ? () => void save() : discard) : startEditing}
+        >
+          {saving ? 'Saving…' : editing ? (dirty ? 'Save' : 'Done') : 'Edit'}
+        </button>
+      </HeaderPortal>
 
       {editing && (
         <form
@@ -268,16 +270,13 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
       <ResizableTable
         name="companies"
         columns={cols}
-        headProps={(c) => ({
-          'aria-sort': sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none',
-        })}
+        headProps={(c) => ({ 'aria-sort': ariaSort(sort.key === c.key ? sort.dir : null) })}
         renderHead={(c) => (
-          <button type="button" className="head-main" onClick={() => sortBy(c.key)}>
-            <span className="head-label">{c.label}</span>
-            <span className="head-sort">
-              {sort.key === c.key ? (sort.dir === 1 ? '▲' : '▼') : ''}
-            </span>
-          </button>
+          <SortButton
+            label={c.label}
+            dir={sort.key === c.key ? sort.dir : null}
+            onClick={() => sortBy(c.key)}
+          />
         )}
       >
         {rows.length ? (
@@ -287,21 +286,26 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
               <tr key={c.name}>
                 <td title={c.name}>
                   {editing ? (
-                    <div className="kw-edit">
-                      <input
-                        aria-label={`Name of ${c.name}`}
-                        autoComplete="off"
-                        value={shown}
-                        onChange={(e) => setRenames((r) => ({ ...r, [c.name]: e.target.value }))}
-                      />
+                    <div className="cell-flex">
+                      <span className="ell">{shown}</span>
                       <button
                         type="button"
-                        className="del"
-                        title="Delete this company"
-                        aria-label={`Delete ${c.name}`}
-                        onClick={() => setRemoved((s) => new Set(s).add(c.name))}
+                        className="pencil"
+                        title="Edit this company"
+                        aria-label={`Edit ${c.name}`}
+                        onClick={() => openRow(c.name)}
                       >
-                        {'✕'}
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
+                        </svg>
                       </button>
                     </div>
                   ) : (
@@ -340,6 +344,63 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
           </tr>
         )}
       </ResizableTable>
+
+      {/* the pencil's window; clicking the dimmed area outside it closes it. Changes
+          go straight into the staged edits, so the window only has to close. */}
+      <dialog
+        ref={dialog}
+        className="org-dialog"
+        aria-labelledby="org-dialog-title"
+        onClose={() => setEditRow(null)}
+        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+      >
+        {editRow && (
+          <form
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault()
+              dialog.current?.close()
+            }}
+          >
+            <h2 id="org-dialog-title">Edit {editRow}</h2>
+            <label className="org-field">
+              Name
+              <input
+                autoComplete="off"
+                value={renames[editRow] ?? editRow}
+                onChange={(e) => setRenames((r) => ({ ...r, [editRow]: e.target.value }))}
+              />
+            </label>
+            <label className="org-field">
+              Default workplace
+              <select
+                value={
+                  defaults[editRow] ??
+                  data?.companies.find((c) => c.name === editRow)?.default_workplace ??
+                  ''
+                }
+                onChange={(e) => setDefaults((d) => ({ ...d, [editRow]: e.target.value }))}
+              >
+                <option value="">None</option>
+                {WORKPLACES.map((w) => (
+                  <option key={w}>{w}</option>
+                ))}
+              </select>
+              <span className="org-hint">
+                Shown in italics for this company's jobs that don't say. With none, they
+                stay Omitted.
+              </span>
+            </label>
+            <div className="org-actions">
+              <button type="button" className="btn danger" onClick={() => deleteRow(editRow)}>
+                Delete company
+              </button>
+              <button type="submit" className="btn primary">
+                Done
+              </button>
+            </div>
+          </form>
+        )}
+      </dialog>
     </>
   )
 }

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { fmt } from '../lib'
+import './HeaderMenu.css'
 
 const MENU_LIMIT = 200 // values listed before "type to narrow"
-const MENU_WIDTH = 272 // 17rem, as in index.css
+const MENU_WIDTH = 272 // 17rem, as in HeaderMenu.css
 
 export type Sort = { key: string; dir: 1 | -1 } // 1 ascending, -1 descending
 export type ColumnFilter = { text: string; exclude: ReadonlySet<string> }

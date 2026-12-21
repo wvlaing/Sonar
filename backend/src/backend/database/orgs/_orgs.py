@@ -10,8 +10,8 @@ def load_orgs(only_enabled: bool = False) -> list[Org]:
     with connect() as con:
         rows = con.execute(query("orgs/load")).fetchall()
     return [
-        Org(name=name, ats=ats, uri=uri, enabled=enabled)
-        for name, ats, uri, enabled in rows
+        Org(name=name, ats=ats, uri=uri, enabled=enabled, default_workplace=default)
+        for name, ats, uri, enabled, default in rows
         if enabled or not only_enabled
     ]
 
@@ -27,6 +27,16 @@ def set_enabled(name: str, enabled: bool) -> bool:
     """Show or hide an org. False if there is no such org."""
     with connect() as con:
         return con.execute(query("orgs/set_enabled"), (enabled, name)).rowcount > 0
+
+
+def set_default_workplace(name: str, workplace: str) -> bool:
+    """Set what an org's jobs show when they don't say ("" = nothing, they stay
+    Omitted). False if there is no such org."""
+    with connect() as con:
+        return (
+            con.execute(query("orgs/set_default_workplace"), (workplace, name)).rowcount
+            > 0
+        )
 
 
 def delete_org(name: str) -> bool:

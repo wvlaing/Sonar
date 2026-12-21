@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { postJSON, type Settings } from '../api'
+import './SettingsButton.css'
 
 type Props = {
   settings: Settings | null // null = not loaded yet

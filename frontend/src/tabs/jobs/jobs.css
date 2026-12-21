@@ -1,0 +1,71 @@
+/* Jobs: the outline is drawn by the cells themselves (not by the scrolling frame), so
+   the bare column to the right of Posted falls outside it */
+.jobs .grid-wrap {
+  border: 0;
+}
+
+.jobs th:not(.bare) {
+  border-top: 1px solid var(--border);
+}
+
+.jobs th:first-child,
+.jobs td:first-child {
+  border-left: 1px solid var(--border);
+}
+
+.jobs td.empty {
+  border-right: 1px solid var(--border);
+}
+
+.ats-logo {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+td.ats-cell {
+  text-align: center;
+}
+
+/* Page arrows beside the refresh button */
+.head-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-right: 0.25rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.head-pager button {
+  padding: 0.1rem 0.3rem;
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.head-pager button:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--bg);
+}
+
+.head-pager button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.head-page-no {
+  min-width: 2rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* a workplace we filled in (the company's default) or couldn't find ("Omitted") */
+td.assumed {
+  font-style: italic;
+}

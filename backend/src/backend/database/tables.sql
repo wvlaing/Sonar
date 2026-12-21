@@ -33,14 +33,18 @@ CREATE TABLE IF NOT EXISTS jobs_clean (
 -- `name` is what jobs_raw.org_name refers to, so renaming one makes its jobs look new.
 -- `enabled` false hides a company's jobs and leaves it out of the page's refresh
 -- button (a full pull still reads it). `pull_seconds` is how long its last pull took.
+-- `default_workplace` (Remote / Onsite / Hybrid, NULL = none) is shown for this
+-- company's jobs that don't say, instead of "Omitted". Set from the Orgs tab.
+-- (An older database gets the column from scripts/add_default_workplace.py.)
 CREATE TABLE IF NOT EXISTS orgs (
-    name         TEXT PRIMARY KEY,
-    ats          TEXT NOT NULL,
-    uri          TEXT NOT NULL,
-    enabled      BOOLEAN NOT NULL DEFAULT TRUE,
-    pull_seconds REAL
+    name              TEXT PRIMARY KEY,
+    ats               TEXT NOT NULL,
+    uri               TEXT NOT NULL,
+    enabled           BOOLEAN NOT NULL DEFAULT TRUE,
+    pull_seconds      REAL,
+    default_workplace TEXT
 );
--- an orgs table made before those last two columns
+-- an orgs table made before those two columns
 ALTER TABLE orgs ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE orgs ADD COLUMN IF NOT EXISTS pull_seconds REAL;
 

@@ -21,6 +21,7 @@ from backend.database.orgs._orgs import (
     pull_seconds,
     rename_org,
     save_pull_seconds,
+    set_default_workplace,
     set_enabled,
 )
 from backend.database.raw._jobs import (
@@ -71,6 +72,7 @@ __all__ = [
     "save_pull_seconds",
     "save_raw",
     "save_settings",
+    "set_default_workplace",
     "set_enabled",
     "setup",
 ]

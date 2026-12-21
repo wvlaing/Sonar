@@ -1,11 +1,14 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import type { UIEvent } from 'react'
-import { createPortal } from 'react-dom'
-import { getJSON, postJSON, type Job } from '../api'
-import { HeaderMenu, type ColumnFilter, type Sort } from '../components/HeaderMenu'
-import { ResizableTable, type Col } from '../components/ResizableTable'
-import { fmt, safeUrl } from '../lib'
-import { usePull } from '../usePull'
+import { getJSON, postJSON, type Job } from '../../api'
+import { HeaderMenu, type ColumnFilter, type Sort } from '../../components/HeaderMenu'
+import { HeaderPortal, type HeaderSlots } from '../../components/HeaderPortal'
+import { ResizableTable, type Col } from '../../components/ResizableTable'
+import { SortButton } from '../../components/SortButton'
+import { ariaSort, fmt, safeUrl } from '../../lib'
+import { AtsLogo } from './AtsLogo'
+import './jobs.css'
+import { usePull } from '../../hooks/usePull'
 
 type JobKey = 'ats' | 'company' | 'title' | 'location' | 'workplace' | 'posted'
 type JobCol = Col & {
@@ -48,25 +51,6 @@ let jobsCache: Job[] | null = null
 
 const cell = (job: Job, key: JobKey) => String(job[key] ?? '')
 const isFiltered = (f: ColumnFilter) => Boolean(f.text || f.exclude.size)
-
-function AtsLogo({ ats }: { ats: string }) {
-  const [failed, setFailed] = useState('')
-  if (failed === ats) return <>{ats}</>
-  return (
-    <img
-      className="ats-logo"
-      src={`/ats_logos/${ats}.png`}
-      alt={ats}
-      onError={() => setFailed(ats)}
-    />
-  )
-}
-
-export type HeaderSlots = {
-  search: HTMLElement | null
-  status: HTMLElement | null
-  refresh: HTMLElement | null
-}
 
 type Props = {
   jobsVersion: number // bumped when an edit on another tab changes what passes
@@ -239,73 +223,60 @@ export function JobsTab({ jobsVersion, pageSize, visible, slots }: Props) {
 
   return (
     <>
-      {visible &&
-        slots.search &&
-        createPortal(
-          <>
-            <input
-              type="search"
-              placeholder="Search all columns"
-              aria-label="Search roles"
-              autoComplete="off"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <button type="button" className="btn" hidden={!hasFilters} onClick={clearFilters}>
-              Clear filters
-            </button>
-          </>,
-          slots.search,
-        )}
-      {visible &&
-        slots.status &&
-        createPortal(
-          <span className="status" aria-live="polite">
-            {statusText}
-          </span>,
-          slots.status,
-        )}
-      {visible &&
-        slots.refresh &&
-        createPortal(
-          <>
-            <span className="head-pager" title={pageLabel}>
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={page === 0}
-                onClick={() => goToPage(page - 1)}
-              >
-                {'◀'}
-              </button>
-              <span className="head-page-no">
-                {page + 1}/{pageCount}
-              </span>
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={page >= pageCount - 1}
-                onClick={() => goToPage(page + 1)}
-              >
-                {'▶'}
-              </button>
-            </span>
-            <button
-              type="button"
-              className="btn refresh"
-              aria-label="Pull new jobs"
-              title="Pull new jobs"
-              disabled={running}
-              onClick={refresh}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
-                <path d="M21 3v5h-5" />
-              </svg>
-            </button>
-          </>,
-          slots.refresh,
-        )}
+      <HeaderPortal slot={slots.search} visible={visible}>
+        <input
+          type="search"
+          placeholder="Search all columns"
+          aria-label="Search roles"
+          autoComplete="off"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <button type="button" className="btn" hidden={!hasFilters} onClick={clearFilters}>
+          Clear filters
+        </button>
+      </HeaderPortal>
+      <HeaderPortal slot={slots.status} visible={visible}>
+        <span className="status" aria-live="polite">
+          {statusText}
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot={slots.refresh} visible={visible}>
+        <span className="head-pager" title={pageLabel}>
+          <button
+            type="button"
+            aria-label="Previous page"
+            disabled={page === 0}
+            onClick={() => goToPage(page - 1)}
+          >
+            {'◀'}
+          </button>
+          <span className="head-page-no">
+            {page + 1}/{pageCount}
+          </span>
+          <button
+            type="button"
+            aria-label="Next page"
+            disabled={page >= pageCount - 1}
+            onClick={() => goToPage(page + 1)}
+          >
+            {'▶'}
+          </button>
+        </span>
+        <button
+          type="button"
+          className="btn refresh"
+          aria-label="Pull new jobs"
+          title="Pull new jobs"
+          disabled={running}
+          onClick={refresh}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
+      </HeaderPortal>
 
       {/* the table scrolls inside itself; this catches that without adding a box */}
       <div style={{ display: 'contents' }} onScrollCapture={showMore}>
@@ -317,28 +288,22 @@ export function JobsTab({ jobsVersion, pageSize, visible, slots }: Props) {
               ? {}
               : {
                   className: isFiltered(filters[c.key] ?? NO_FILTER) ? 'filtered' : undefined,
-                  'aria-sort':
-                    sort?.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none',
+                  'aria-sort': ariaSort(sort?.key === c.key ? sort.dir : null),
                 }
           }
           renderHead={(c) => !isData(c) ? null : (
             <>
               {/* clicking the name sorts (A to Z, then Z to A); the arrow opens the menu */}
-              <button
-                type="button"
-                className="head-main"
+              <SortButton
+                label={c.label}
+                dir={sort?.key === c.key ? sort.dir : null}
                 onClick={() =>
                   setSort({
                     key: c.key,
                     dir: sort?.key === c.key ? (sort.dir === 1 ? -1 : 1) : (c.firstDir ?? 1),
                   })
                 }
-              >
-                <span className="head-label">{c.label}</span>
-                <span className="head-sort">
-                  {sort?.key === c.key ? (sort.dir === 1 ? '▲' : '▼') : ''}
-                </span>
-              </button>
+              />
               <button
                 type="button"
                 className="head-menu"
@@ -369,7 +334,9 @@ export function JobsTab({ jobsVersion, pageSize, visible, slots }: Props) {
                     )}
                   </td>
                   <td title={job.location}>{job.location}</td>
-                  <td className="center" title={job.workplace ?? ''}>{job.workplace}</td>
+                  <td className={'center' + (job.assumed ? ' assumed' : '')} title={job.workplace ?? ''}>
+                    {job.workplace}
+                  </td>
                   <td className="center" title={job.posted}>{job.posted}</td>
                   <td className="bare">
                     <button

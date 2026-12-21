@@ -13,3 +13,9 @@ export function safeUrl(value: string | null): string | null {
 
 export const byText = (a: string, b: string) =>
   a.localeCompare(b, undefined, { sensitivity: "base" });
+
+/** The aria-sort value for a header whose column is sorted in `dir` (null = not sorted by it). */
+export const ariaSort = (
+  dir: 1 | -1 | null
+): "ascending" | "descending" | "none" =>
+  dir === null ? "none" : dir === 1 ? "ascending" : "descending";

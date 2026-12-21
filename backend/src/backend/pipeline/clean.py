@@ -51,26 +51,78 @@ _BRACKETS = re.compile(r"\s*[(\[]([^()\[\]]*)[)\]]")
 _SEPARATOR = re.compile(r"(\s+[-\u2013\u2014|]\s+|\s*\|\s*|\s*,\s+)")
 
 
-def _is_mode_note(text: str) -> bool:
-    """True for 'Hybrid', 'Remote - US', 'Hybrid, Austin TX'; False for
-    'Hybrid Cloud' or 'Remote Sensing'."""
-    if not _MODE_RE.search(text):
-        return False
-    rest = _FILLER.sub(" ", _MODE_RE.sub(" ", text))
-    return all(
-        not part or places.is_known_place(part)
-        for part in (p.strip(" .:+") for p in re.split(r"[,/;&|\-\u2013\u2014]", rest))
-    )
+_NOTE_SPLIT = re.compile(r"\s+[-\u2013\u2014]\s+|[/;&|\u2013\u2014]")
 
 
-def clean_title(title: str) -> str:
-    """'Analyst (Hybrid)' / 'Remote - Analyst' / 'Analyst | Onsite' -> 'Analyst'"""
-    text = _BRACKETS.sub(lambda m: "" if _is_mode_note(m[1]) else m[0], title)
+def _note_places(text: str, dash_ok: bool = True) -> list[str] | None:
+    """What a note in a title (the inside of a bracket, or a piece between dashes)
+    names, when it holds nothing but a work mode and/or places; None if it holds
+    anything else ('Hybrid Cloud', 'Sales').
+    'Hybrid, Austin TX' -> ['Austin TX'], 'Seattle' -> ['Seattle'], 'Hybrid' -> [].
+    A note with no work mode is a place note, and those must name a real place;
+    `dash_ok` False leaves them alone (the piece after a comma is too often a
+    title, 'Manager, Reading')."""
+    has_mode = bool(_MODE_RE.search(text))
+    rest = _FILLER.sub("/", _MODE_RE.sub("/", text))
+    found = [p for p in (x.strip(" .:+,") for x in _NOTE_SPLIT.split(rest)) if p]
+    if not all(
+        places.is_known_place(q)
+        for p in found
+        for q in (x.strip(" .:+") for x in p.split(","))
+        if q
+    ):
+        return None
+    if not has_mode and (
+        not dash_ok or not found or (len(found) == 1 and len(found[0]) == 2)
+    ):
+        return None  # a lone "PA" or "OK" is as likely a job as a state
+    return found
+
+
+def _is_state(text: str) -> bool:
+    """A two-letter state code in capitals, as in 'Seattle, WA'."""
+    return text.strip(" .") in places.CODE_TO_NAME
+
+
+def _tidy_title(title: str) -> tuple[str, list[str]]:
+    """The title without its work mode and place notes, and those places.
+    'Analyst (Hybrid)' / 'Remote - Analyst' / 'Analyst | Onsite' -> 'Analyst';
+    'garbage man (Seattle)' -> 'garbage man', ['Seattle']"""
+    found: list[str] = []
+
+    def take(note: str, dash_ok: bool = True) -> bool:
+        if (noted := _note_places(note, dash_ok)) is None:
+            return False
+        found.extend(noted)
+        return True
+
+    text = _BRACKETS.sub(lambda m: "" if take(m[1]) else m[0], title)
     parts = _SEPARATOR.split(text)  # [text, separator, text, ...]
-    # drop mode notes from the two ends only, never out of the middle of a name
-    while len(parts) > 1 and _is_mode_note(parts[-1]):
+    # drop notes from the two ends only, never out of the middle of a name
+    while len(parts) > 1:
+        # "Analyst - Seattle, WA" splits at the comma; put the place back together
+        if (
+            len(parts) >= 5
+            and parts[-2].strip() == ","
+            and _is_state(parts[-1])
+            and take(f"{parts[-3]}, {parts[-1].strip()}")
+        ):
+            del parts[-4:]
+            continue
+        if not take(parts[-1], parts[-2].strip() != ","):
+            break
         del parts[-2:]
-    while len(parts) > 1 and _is_mode_note(parts[0]):
+    while len(parts) > 1:
+        if (
+            len(parts) >= 5
+            and parts[1].strip() == ","
+            and _is_state(parts[2])
+            and take(f"{parts[0]}, {parts[2].strip()}")
+        ):
+            del parts[:4]
+            continue
+        if not take(parts[0], parts[1].strip() != ","):
+            break
         del parts[:2]
     text = "".join(parts)
     text = re.sub(
@@ -79,7 +131,8 @@ def clean_title(title: str) -> str:
         text,
         flags=re.I,
     )
-    return " ".join(text.split()).strip(" -|,:") or title
+    text = " ".join(text.split()).strip(" -|,:")
+    return (text, found) if text else (title, [])
 
 
 def clean_job(job: RawJob, org_declares: bool = False) -> CleanJob | None:
@@ -97,7 +150,11 @@ def explain(
         if rx.search(job.title):
             return None, JUNK, f"title looks {why}"
 
-    found = places.normalize_locations(job.locations, f"{job.title} {job.workplace}")
+    title, title_places = _tidy_title(job.title)
+    # a place named in the title ("Analyst (Seattle)") joins the job's locations
+    found = places.normalize_locations(
+        [*job.locations, *title_places], f"{job.title} {job.workplace}"
+    )
     in_us = [p for p in found.places if not places.is_non_us(p)]
     if found.places and not in_us:
         return None, NON_US, f"every location is outside the US: {found.places}"
@@ -107,7 +164,7 @@ def explain(
     if _ABROAD_TITLE.search(job.title) and not confirmed_us:
         return None, NON_US, "title names an Indian city and no location says US"
 
-    return _build(job, in_us, found.workplace, org_declares), "", ""
+    return _build(job, title, in_us, found.workplace, org_declares), "", ""
 
 
 def declaring_orgs(jobs: list[RawJob]) -> set[str]:
@@ -117,7 +174,11 @@ def declaring_orgs(jobs: list[RawJob]) -> set[str]:
 
 
 def _build(
-    job: RawJob, in_us: list[str], found_mode: str, org_declares: bool = False
+    job: RawJob,
+    title: str,
+    in_us: list[str],
+    found_mode: str,
+    org_declares: bool = False,
 ) -> CleanJob:
     # ATS data first, then what the title/locations say. A job with neither is "Omitted"
     # if its company states it on other jobs (so we know it matters), else left blank.
@@ -132,7 +193,7 @@ def _build(
         ats=job.ats,
         org_name=job.org_name,
         role_id=job.role_id,
-        title=clean_title(job.title),
+        title=title,
         posted=job.posted,  # jobs from jobs_raw always have both times; CleanJob
         seen=job.seen,  # turns them into Eastern
         url=job.url,

@@ -1,1 +1,1 @@
-SELECT name, ats, uri, enabled FROM orgs ORDER BY name
+SELECT name, ats, uri, enabled, COALESCE(default_workplace, '') FROM orgs ORDER BY name

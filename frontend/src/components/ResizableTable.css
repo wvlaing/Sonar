@@ -1,0 +1,203 @@
+/* The sheet: scrolls inside its own frame so the header row stays in view. The table
+   inside is always exactly as wide as this frame (see ResizableTable.tsx). */
+.grid-wrap {
+  overflow: auto;
+  margin-top: var(--space-2);
+  min-height: 20rem;
+  max-height: calc(100vh - 11.5rem);
+  border: 1px solid var(--border);
+}
+
+table {
+  table-layout: fixed; /* column widths come from <col>, set by dragging */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+th,
+td {
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+th:last-child,
+td:last-child {
+  border-right: 0;
+}
+
+thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  overflow: visible;
+  padding: 0;
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+tbody tr:hover {
+  background: var(--surface);
+}
+
+td.empty {
+  text-align: center;
+  color: var(--muted);
+  padding-block: var(--space-4);
+  white-space: normal;
+}
+
+td.center {
+  text-align: center;
+}
+
+/* When the rows are one little table per group, the header is its own sticky table
+   above them */
+.grid-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* Bare column (the x buttons on Jobs): no header text, no lines, no background, so it
+   reads as sitting next to the table rather than in it */
+th.bare {
+  background: var(--bg);
+  border-color: transparent;
+}
+
+td.bare {
+  background: var(--bg); /* also stays clear of the row highlight on hover */
+  border-color: transparent;
+}
+
+/* Header: the name sorts, the little arrow opens the menu */
+.head {
+  display: flex;
+  align-items: stretch;
+}
+
+.head-main,
+.head-menu {
+  background: none;
+  border: 0;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+/* column names are centered; the sort arrow's slot is mirrored on the left so the name
+   itself stays centered whether or not an arrow is showing */
+.head-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.4rem 0;
+}
+
+.head-main::before {
+  content: "";
+  flex: none;
+  width: 0.8rem;
+}
+
+.head-menu {
+  padding: 0 0.7rem 0 0.4rem;
+  margin-right: 5px; /* clear of the resize line */
+  color: var(--muted);
+}
+
+.head-main:hover,
+.head-menu:hover {
+  background: var(--border);
+}
+
+.head-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.head-sort {
+  flex: none;
+  width: 0.8rem;
+  text-align: center;
+  font-size: 0.7em;
+  color: var(--accent);
+}
+
+/* the filter funnel; solid when a filter is active on that column */
+.head-menu svg {
+  display: block;
+  width: 0.95em;
+  height: 0.95em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+th.filtered .head-menu {
+  color: var(--accent);
+}
+
+th.filtered .head-menu svg {
+  fill: currentColor;
+}
+
+/* Thin drag line on the right edge of each header */
+.resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer:hover,
+.resizer.active {
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+/* A cell holding a text box that looks like the cell, with the x at its right */
+.cell-edit {
+  position: relative;
+}
+
+.cell-edit input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.1rem 1.8rem 0.1rem 0.5rem;
+  font: inherit;
+  text-align: left;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.cell-edit input:focus {
+  outline: 1px solid var(--accent);
+  border-color: var(--accent);
+}
+
+.cell-edit .del {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  transform: translateY(-50%);
+}

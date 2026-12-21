@@ -31,5 +31,7 @@ def add(name: str, url: str) -> str:
             raise AddError(str(e)) from e
     if name.casefold() in {o["name"].casefold() for o in database.load_orgs()}:
         raise AddError(f"{name} is already there")
-    database.add_org(Org(name=name, ats=ats, uri=url, enabled=True))
+    database.add_org(
+        Org(name=name, ats=ats, uri=url, enabled=True, default_workplace="")
+    )
     return f"Added {name} ({ats}). Its jobs arrive with the next refresh."

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getJSON, postJSON, type Status } from "./api";
+import { getJSON, postJSON, type Status } from "../api";
 
 const IDLE: Status = {
   running: false,

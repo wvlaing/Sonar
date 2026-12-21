@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { getJSON, type Settings } from './api'
-import { FiltersTab } from './tabs/FiltersTab'
-import { JobsTab } from './tabs/JobsTab'
-import { OrgsTab } from './tabs/OrgsTab'
+import { FiltersTab } from './tabs/filters/FiltersTab'
+import { JobsTab } from './tabs/jobs/JobsTab'
+import { OrgsTab } from './tabs/orgs/OrgsTab'
 import { SettingsButton } from './components/SettingsButton'
+import './App.css'
 
 const TABS = [
   ['jobs', 'Jobs'],
@@ -21,7 +22,7 @@ function App() {
   const [tab, setTab] = useState(tabFromHash)
   const [jobsVersion, setJobsVersion] = useState(0) // bumped when filters or companies change
   const [settings, setSettings] = useState<Settings | null>(null)
-  // spots in the header that the Home tab draws its search, status and refresh into
+  // spots in the header that the tabs draw its search, status and refresh into
   const [searchSlot, setSearchSlot] = useState<HTMLElement | null>(null)
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null)
   const [refreshSlot, setRefreshSlot] = useState<HTMLElement | null>(null)
@@ -82,7 +83,7 @@ function App() {
       </header>
 
       <main>
-        <section className="home" hidden={tab !== 'jobs'}>
+        <section className="jobs" hidden={tab !== 'jobs'}>
           <JobsTab
             jobsVersion={jobsVersion}
             pageSize={settings?.page_size ?? 500}
@@ -90,7 +91,7 @@ function App() {
             slots={{ search: searchSlot, status: statusSlot, refresh: refreshSlot }}
           />
         </section>
-        <section className="companies" hidden={tab !== 'orgs'}>
+        <section className="orgs" hidden={tab !== 'orgs'}>
           <OrgsTab
             visible={tab === 'orgs'}
             onChanged={() => setJobsVersion((v) => v + 1)}

@@ -1,195 +1,29 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
-import { createPortal } from 'react-dom'
-import { getJSON, postJSON, type FilterRow, type FiltersResponse } from '../api'
-import { ResizableTable, type Col } from '../components/ResizableTable'
-import { byText, fmt } from '../lib'
-import type { HeaderSlots } from './JobsTab'
+import { useDeferredValue, useMemo, useRef, useState } from 'react'
+import { getJSON, postJSON, type FiltersResponse } from '../../api'
+import { HeaderPortal, type HeaderSlots } from '../../components/HeaderPortal'
+import { ResizableTable, type Col } from '../../components/ResizableTable'
+import { SortButton } from '../../components/SortButton'
+import { useLoadWhenShown } from '../../hooks/useLoadWhenShown'
+import { ariaSort, byText, fmt } from '../../lib'
+import { AddRow } from './AddRow'
+import {
+  diffRows,
+  treeGroups,
+  type Pending,
+  type Row,
+  type SortKey,
+  type TreeGroup,
+} from './filterTree'
+import './filters.css'
 
-const ALL = 'All Companies'
-// [type, label shown in the first column of a filter row]
-const SECTIONS = [
-  ['title', 'Title'],
-  ['exact', 'Exact title'],
-  ['location', 'Location'],
-] as const
 // an open company always shows at least this many rows under its sub-heading
 const MIN_ROWS = 3
 
-type SortKey = 'applies_to' | 'keyword'
 type FilterCol = Col & { key: SortKey }
 const COLUMNS: FilterCol[] = [
   { key: 'applies_to', label: 'Company', width: 260 },
   { key: 'keyword', label: 'Filters', width: 700 },
 ]
-
-// A filter as the table handles it. While editing, rows also carry an id (so the text box
-// keeps focus as you type) and `match`, the phrase as it was when editing began (so a
-// search keeps showing a row while you retype it).
-type Row = FilterRow & { id?: number; match?: string }
-type Pending = { applies_to: string; type: string; keyword: string } // text typed in an add line
-
-type Section = { type: string; label: string; items: Row[] }
-type Group = { id: string; name: string; sections: Section[]; count: number }
-
-type Item = { type: string; label: string; keyword: string; id?: number }
-// One company in the table: its line, plus its filters when it is open.
-type TreeGroup = { id: string; name: string; count: number; open: boolean; items: Item[] }
-
-const companyId = (name: string) =>
-  /^(global|all companies)$/i.test(name) ? 'all' : name.toLowerCase()
-
-const keyOf = (r: FilterRow) => `${r.applies_to}\u0000${r.type}\u0000${r.keyword}`
-
-/** What has to happen on the server to turn `server` into `wanted`. A rename is a
- *  delete plus an add. Comparing whole lists keeps this safe to repeat after a failure. */
-function diffRows(server: FilterRow[], wanted: FilterRow[]) {
-  const have = new Map(server.map((r) => [keyOf(r), r]))
-  const want = new Map(wanted.map((r) => [keyOf(r), r]))
-  return {
-    del: [...have].filter(([k]) => !want.has(k)).map(([, r]) => r),
-    add: [...want].filter(([k]) => !have.has(k)).map(([, r]) => r),
-  }
-}
-
-/** Server rows -> companies, each with its filters grouped by type. While editing the
- *  order is kept as is, so rows don't jump around under the cursor as you type. */
-function groupFilters(rows: Row[], companies: string[], keepOrder: boolean): Group[] {
-  const entries = new Map<string, { name: string; types: Map<string, Row[]> }>()
-  const everyone = { name: ALL, types: new Map<string, Row[]>() }
-  entries.set('all', everyone)
-  // every company gets a line, with or without filters
-  for (const name of companies) {
-    entries.set(companyId(name), { name, types: new Map<string, Row[]>() })
-  }
-  for (const r of rows) {
-    const id = companyId(r.applies_to)
-    const entry = entries.get(id) ?? { name: r.applies_to, types: new Map<string, Row[]>() }
-    entries.set(id, entry)
-    entry.types.set(r.type, [...(entry.types.get(r.type) ?? []), r])
-  }
-  for (const [type] of SECTIONS) if (!everyone.types.has(type)) everyone.types.set(type, [])
-
-  return [...entries].map(([id, entry]) => {
-    const sections = SECTIONS.filter(([type]) => entry.types.has(type)).map(([type, label]) => {
-      const items = [...(entry.types.get(type) ?? [])]
-      if (!keepOrder) items.sort((x, y) => byText(x.keyword.trim(), y.keyword.trim()))
-      return { type, label, items }
-    })
-    return { id, name: entry.name, sections, count: sections.reduce((n, s) => n + s.items.length, 0) }
-  })
-}
-
-/** The companies the table shows right now: respects folding, the search box and the sort. */
-function treeGroups(
-  rows: Row[],
-  names: string[],
-  terms: string[],
-  sort: { key: SortKey; dir: 1 | -1 },
-  expanded: ReadonlySet<string>,
-  keepOrder: boolean,
-) {
-  const groups = groupFilters(rows, names, keepOrder)
-  const everyone = groups.filter((g) => g.id === 'all')
-  const companies = groups
-    .filter((g) => g.id !== 'all')
-    .sort((a, b) =>
-      sort.key === 'keyword'
-        ? (a.count - b.count) * sort.dir || byText(a.name, b.name)
-        : byText(a.name, b.name) * sort.dir,
-    )
-  const searching = terms.length > 0 // a search opens everything it finds
-  const out: TreeGroup[] = []
-  let matches = 0
-  for (const g of [...everyone, ...companies]) {
-    const sections = g.sections
-      .map((sec) => ({
-        sec,
-        items: searching
-          ? sec.items.filter((w) =>
-              terms.every((t) =>
-                `${g.name} ${sec.label} ${w.match ?? w.keyword}`.toLowerCase().includes(t),
-              ),
-            )
-          : sec.items,
-      }))
-      .filter(({ items }) => !searching || items.length)
-    const nameMatches = terms.every((t) => g.name.toLowerCase().includes(t))
-    if (searching && !sections.length && !nameMatches) continue
-    const count = sections.reduce((n, s) => n + s.items.length, 0)
-    matches += count
-    const open = searching || expanded.has('co:' + g.id)
-    const items: Item[] = open
-      ? sections.flatMap(({ sec, items }) =>
-          items.map((w) => ({ type: sec.type, label: sec.label, keyword: w.keyword, id: w.id })),
-        )
-      : []
-    out.push({ id: g.id, name: g.name, count, open, items })
-  }
-  return { groups: out, matches }
-}
-
-/** The "add a phrase" line shown under an open company while editing. */
-function AddRow({
-  value,
-  onChange,
-  onAdd,
-}: {
-  value: Pending
-  onChange: (next: Pending) => void
-  onAdd: () => void
-}) {
-  const input = useRef<HTMLInputElement>(null)
-
-  function add() {
-    if (value.keyword) onAdd()
-    input.current?.focus()
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLTableRowElement>) {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      add()
-    } else if (e.key === 'Escape') {
-      onChange({ ...value, keyword: '' })
-    }
-  }
-
-  return (
-    <tr className="add-row" onKeyDown={onKeyDown}>
-      <td className="type">
-        <select
-          aria-label="Filter type"
-          value={value.type}
-          onChange={(e) => onChange({ ...value, type: e.target.value })}
-        >
-          {SECTIONS.map(([type, label]) => (
-            <option key={type} value={type}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td>
-        <div className="cell-flex">
-          <input
-            ref={input}
-            className="ell"
-            aria-label="Phrase to exclude"
-            placeholder="Add a phrase to exclude"
-            title="Enter adds it to the list. Spaces at the start or end are kept."
-            autoComplete="off"
-            value={value.keyword}
-            onChange={(e) => onChange({ ...value, keyword: e.target.value })}
-          />
-          <button type="button" className="btn" disabled={!value.keyword} onClick={add}>
-            Add
-          </button>
-        </div>
-      </td>
-    </tr>
-  )
-}
 
 type Props = {
   visible: boolean
@@ -198,9 +32,10 @@ type Props = {
 }
 
 export function FiltersTab({ visible, onChanged, slots }: Props) {
-  const [data, setData] = useState<FiltersResponse | null>(null)
+  // null until the first read; read again each time the tab is shown, so edits to
+  // filters.json show
+  const { data, setData, loadFailed } = useLoadWhenShown<FiltersResponse>('/api/filters', visible)
   const [message, setMessage] = useState('') // what the last save did, shown in the header
-  const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'applies_to', dir: 1 })
@@ -211,35 +46,16 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
   const [pending, setPending] = useState<Record<string, Pending>>({}) // by company
   const [saving, setSaving] = useState(false)
   const nextId = useRef(1)
-  const loaded = useRef(false)
-
-  // read once at start so the first visit isn't empty, then again each time the tab
-  // is shown, so edits to filters.json show
-  useEffect(() => {
-    if (!visible && loaded.current) return
-    let stale = false
-    getJSON<FiltersResponse>('/api/filters')
-      .then((d) => {
-        if (stale) return
-        loaded.current = true
-        setData(d)
-        setLoadFailed(false)
-      })
-      .catch((err) => {
-        console.error(err)
-        if (!stale) setLoadFailed(true)
-      })
-    return () => {
-      stale = true
-    }
-  }, [visible])
 
   const deferredSearch = useDeferredValue(search)
   const terms = useMemo(
     () => deferredSearch.toLowerCase().split(/\s+/).filter(Boolean),
     [deferredSearch],
   )
-  const shownRows: Row[] = editing ? draft : (data?.rows ?? [])
+  const shownRows = useMemo<Row[]>(
+    () => (editing ? draft : (data?.rows ?? [])),
+    [editing, draft, data],
+  )
   const tree = useMemo(
     () => treeGroups(shownRows, data?.companies ?? [], terms, sort, expanded, editing),
     [shownRows, data, terms, sort, expanded, editing],
@@ -405,7 +221,7 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
                     </td>
                     <td className="kw" title={text}>
                       {editing && id !== undefined ? (
-                        <div className="kw-edit">
+                        <div className="cell-edit">
                           <input
                             aria-label={`${item.label} phrase`}
                             autoComplete="off"
@@ -454,48 +270,39 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
 
   return (
     <>
-      {visible &&
-        slots.search &&
-        createPortal(
-          <input
-            type="search"
-            placeholder="Search filters"
-            aria-label="Search filters"
-            autoComplete="off"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setMessage('')
-            }}
-          />,
-          slots.search,
-        )}
-      {visible &&
-        slots.status &&
-        createPortal(
-          <span className="status" aria-live="polite">
-            {statusText}
-          </span>,
-          slots.status,
-        )}
-      {visible &&
-        slots.refresh &&
-        createPortal(<span className="status head-count">{countText}</span>, slots.refresh)}
+      <HeaderPortal slot={slots.search} visible={visible}>
+        <input
+          type="search"
+          placeholder="Search filters"
+          aria-label="Search filters"
+          autoComplete="off"
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value)
+            setMessage('')
+          }}
+        />
+      </HeaderPortal>
+      <HeaderPortal slot={slots.status} visible={visible}>
+        <span className="status" aria-live="polite">
+          {statusText}
+        </span>
+      </HeaderPortal>
+      <HeaderPortal slot={slots.refresh} visible={visible}>
+        <span className="status head-count">{countText}</span>
+      </HeaderPortal>
 
       <ResizableTable
         name="filters2"
         columns={COLUMNS}
-        headProps={(c) => ({
-          'aria-sort': sort.key === c.key ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none',
-        })}
+        headProps={(c) => ({ 'aria-sort': ariaSort(sort.key === c.key ? sort.dir : null) })}
         renderHead={(c) => (
           <>
-            <button type="button" className="head-main" onClick={() => sortBy(c.key)}>
-              <span className="head-label">{c.label}</span>
-              <span className="head-sort">
-                {sort.key === c.key ? (sort.dir === 1 ? '▲' : '▼') : ''}
-              </span>
-            </button>
+            <SortButton
+              label={c.label}
+              dir={sort.key === c.key ? sort.dir : null}
+              onClick={() => sortBy(c.key)}
+            />
             {c.key === 'keyword' && (
               <div className="head-actions">
                 {editing && dirty && (

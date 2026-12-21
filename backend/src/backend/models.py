@@ -14,6 +14,7 @@ class Org(TypedDict):
     ats: str
     uri: str
     enabled: bool  # False = hidden from the page and skipped by the refresh button
+    default_workplace: str  # shown for jobs that don't say; "" = none
 
 
 @dataclass(slots=True)
