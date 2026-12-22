@@ -1,14 +1,14 @@
-"""`uv run sieve`: check everything is in place, then run the website.
+"""`uv run sonar`: check everything is in place, then run the website.
 
-uv run sieve                       start the server (Ctrl+C stops it)
-uv run sieve refresh               pull new jobs once and exit
-uv run sieve full                  pull everything again once and exit
-uv run sieve orgs                  list the companies
-uv run sieve sql "STATEMENT"       run SQL (or -f FILE): the way to edit anything
-uv run sieve rm "Name" ["Name"...] delete companies, their filters and their jobs
-uv run sieve purge all "Name"      clear a company's raw and clean jobs
-uv run sieve purge raw "Name"      clear only its raw jobs
-uv run sieve purge clean "Name"    clear only its clean jobs
+uv run sonar                       start the server (Ctrl+C stops it)
+uv run sonar refresh               pull new jobs once and exit
+uv run sonar full                  pull everything again once and exit
+uv run sonar orgs                  list the companies
+uv run sonar sql "STATEMENT"       run SQL (or -f FILE): the way to edit anything
+uv run sonar rm "Name" ["Name"...] delete companies, their filters and their jobs
+uv run sonar purge all "Name"      clear a company's raw and clean jobs
+uv run sonar purge raw "Name"      clear only its raw jobs
+uv run sonar purge clean "Name"    clear only its clean jobs
 (purge keeps the company. The next refresh/full, or starting the server, rebuilds
 clean jobs from raw.)
 """
@@ -102,7 +102,7 @@ def serve() -> None:
     # imported late: the server looks for the built page when it loads
     from backend.web.server import app
 
-    print("\nSieve is at:")
+    print("\nSonar is at:")
     for address in addresses():
         print(f"  http://{address}:{config.WEB_PORT}")
     print("Ctrl+C to stop\n", flush=True)
@@ -218,16 +218,16 @@ def sql(statement: str | None, file: Path | None) -> None:
 
 
 SQL_EXAMPLES = """examples:
-  uv run sieve sql "SELECT * FROM orgs"
-  uv run sieve sql "UPDATE orgs SET enabled = false WHERE name = 'Ramp'"
-  uv run sieve sql "INSERT INTO filters VALUES ('', 'title', 'Staff')"
-  uv run sieve sql -f fix.sql
+  uv run sonar sql "SELECT * FROM orgs"
+  uv run sonar sql "UPDATE orgs SET enabled = false WHERE name = 'Ramp'"
+  uv run sonar sql "INSERT INTO filters VALUES ('', 'title', 'Staff')"
+  uv run sonar sql -f fix.sql
 Several statements in one call run as one transaction. jobs_clean is rebuilt from
 jobs_raw on the next refresh or when the server starts."""
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="sieve")
+    parser = argparse.ArgumentParser(prog="sonar")
     sub = parser.add_subparsers(dest="command")
     sub.add_parser("refresh", help="pull new jobs once and exit")
     sub.add_parser("full", help="pull everything again once and exit")

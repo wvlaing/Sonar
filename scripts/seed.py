@@ -3,7 +3,7 @@
 # dependencies = ["psycopg[binary]>=3.2"]
 # ///
 """One-off loader: puts scripts/seed.sql into your Postgres. Standalone, it imports
-nothing from backend/. The tables must exist already (run `uv run sieve orgs` once
+nothing from backend/. The tables must exist already (run `uv run sonar orgs` once
 from backend/ to create them).
 
     uv run scripts/seed.py                  # loads scripts/seed.sql

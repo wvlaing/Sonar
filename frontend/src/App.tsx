@@ -45,7 +45,7 @@ function App() {
   return (
     <>
       <header>
-        <h1>Sieve</h1>
+        <h1>Sonar</h1>
         <nav aria-label="Main">
           <ul>
             {TABS.map(([id, label]) => (
@@ -108,7 +108,7 @@ function App() {
       </main>
 
       <footer>
-        <p>&copy; 2026 Sieve</p>
+        <p>&copy; 2026 Sonar</p>
       </footer>
     </>
   )

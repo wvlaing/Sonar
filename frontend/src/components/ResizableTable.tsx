@@ -36,7 +36,7 @@ function loadShares(name: string, flex: Col[]): Shares {
   const defaults = defaultShares(flex)
   let saved: Record<string, unknown> = {}
   try {
-    saved = JSON.parse(localStorage.getItem('sieve:shares:' + name) ?? '{}') ?? {}
+    saved = JSON.parse(localStorage.getItem('sonar:shares:' + name) ?? '{}') ?? {}
   } catch {
     /* storage unavailable or corrupt: use defaults */
   }
@@ -50,7 +50,7 @@ function loadShares(name: string, flex: Col[]): Shares {
 
 function saveShares(name: string, shares: Shares) {
   try {
-    localStorage.setItem('sieve:shares:' + name, JSON.stringify(shares))
+    localStorage.setItem('sonar:shares:' + name, JSON.stringify(shares))
   } catch {
     /* not worth failing over */
   }

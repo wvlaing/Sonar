@@ -211,7 +211,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Sieve", lifespan=lifespan)
+app = FastAPI(title="Sonar", lifespan=lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=1000)  # /api/jobs is big
 
 
