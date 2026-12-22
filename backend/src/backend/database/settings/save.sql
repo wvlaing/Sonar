@@ -1,2 +1,2 @@
-INSERT INTO settings (key, value) VALUES (%s, %s)
+INSERT INTO settings (key, value) VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value

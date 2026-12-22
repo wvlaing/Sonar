@@ -1,1 +1,1 @@
-UPDATE orgs SET enabled = %s WHERE lower(name) = lower(%s)
+UPDATE orgs SET enabled = ? WHERE lower(name) = lower(?)

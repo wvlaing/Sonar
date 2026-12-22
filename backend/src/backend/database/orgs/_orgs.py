@@ -39,20 +39,24 @@ def set_default_workplace(name: str, workplace: str) -> bool:
         )
 
 
+def _run_each(name: str, params: dict[str, str]) -> bool:
+    """Run a file of several statements as one transaction. True if the last one
+    changed a row. (Don't put a ';' in that file's comments.)"""
+    with connect() as con:
+        for statement in query(name).split(";"):
+            count = con.execute(statement, params).rowcount
+    return count > 0
+
+
 def delete_org(name: str) -> bool:
     """The org, its filters and all its jobs. False if there is no such org."""
-    with connect() as con:
-        return con.execute(query("orgs/delete"), {"name": name}).fetchone()[0] > 0
+    return _run_each("orgs/delete", {"name": name})
 
 
 def rename_org(old: str, new: str) -> bool:
     """Give an org a new name, and move its jobs and filters with it. False if there
     is no such org."""
-    with connect() as con:
-        return (
-            con.execute(query("orgs/rename"), {"old": old, "new": new}).fetchone()[0]
-            > 0
-        )
+    return _run_each("orgs/rename", {"old": old, "new": new})
 
 
 def pull_seconds() -> dict[str, float]:
@@ -62,8 +66,8 @@ def pull_seconds() -> dict[str, float]:
 
 
 def save_pull_seconds(seconds: dict[str, float]) -> None:
-    with connect() as con, con.cursor() as cur:
-        cur.executemany(
+    with connect() as con:
+        con.executemany(
             query("orgs/save_seconds"), [(s, name) for name, s in seconds.items()]
         )
 

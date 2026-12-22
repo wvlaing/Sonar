@@ -10,5 +10,5 @@ def load_settings() -> dict[str, str]:
 
 
 def save_settings(values: dict[str, str]) -> None:
-    with connect() as con, con.cursor() as cur:
-        cur.executemany(query("settings/save"), list(values.items()))
+    with connect() as con:
+        con.executemany(query("settings/save"), list(values.items()))

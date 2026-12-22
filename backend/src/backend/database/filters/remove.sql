@@ -1,1 +1,1 @@
-DELETE FROM filters WHERE applies_to = %s AND kind = %s AND lower(keyword) = lower(%s)
+DELETE FROM filters WHERE applies_to = ? AND kind = ? AND lower(keyword) = lower(?)

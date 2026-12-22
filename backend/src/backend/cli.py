@@ -18,27 +18,22 @@ import hashlib
 import os
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
 
-import psycopg
 import uvicorn
 
 from backend import config, database
 
 
 def ensure_database() -> None:
-    where = f"{config.DB_CONNECT.get('host', 'this machine')}/{config.DB_NAME}"
     try:
         if database.setup():
-            print(f"Created database {config.DB_NAME!r}")
-    except psycopg.Error as e:
-        sys.exit(
-            f"Can't use Postgres at {where}:\n  {e}\n"
-            "Check that Postgres is running and that .env is right."
-        )
-    print(f"Postgres OK ({where})")
+            print(f"Created {config.DB_PATH}")
+    except (OSError, sqlite3.Error) as e:
+        sys.exit(f"Can't use the database at {config.DB_PATH}:\n  {e}")
 
 
 def _source_hash() -> str:
@@ -213,7 +208,7 @@ def sql(statement: str | None, file: Path | None) -> None:
     try:
         for result in database.run_sql(text):
             _show(result)
-    except psycopg.Error as e:
+    except sqlite3.Error as e:
         sys.exit(f"SQL error, nothing was changed:\n  {e}")
 
 

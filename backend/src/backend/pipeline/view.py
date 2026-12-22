@@ -1,4 +1,4 @@
-"""Step 3: jobs_clean + your filters -> what the page and the Excel file show.
+"""Step 3: jobs_clean + your filters -> what the page shows.
 
 The filters live in the filters table and are edited on the page's Filters tab.
 Each has an `applies_to`: '' for every company, or one org's name. A company's own

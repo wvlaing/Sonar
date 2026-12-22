@@ -13,8 +13,7 @@ def add_filter(applies_to: str, kind: str, keyword: str) -> bool:
     """False if it was already there."""
     with connect() as con:
         return (
-            con.execute(query("filters/add"), (applies_to, kind, keyword)).fetchone()
-            is not None
+            con.execute(query("filters/add"), (applies_to, kind, keyword)).rowcount > 0
         )
 
 

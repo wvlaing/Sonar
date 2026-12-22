@@ -44,7 +44,7 @@ def prune_older_than(cutoff: datetime) -> int:
     """Delete raw jobs posted before `cutoff`. Returns how many went. jobs_clean is
     rebuilt from jobs_raw right after, so it follows."""
     with connect() as con:
-        return con.execute(query("raw/prune"), (cutoff,)).fetchone()[0]
+        return con.execute(query("raw/prune"), (cutoff,)).rowcount
 
 
 def save_raw(jobs: list[RawJob]) -> None:
@@ -55,8 +55,8 @@ def save_raw(jobs: list[RawJob]) -> None:
          fill_posted(j.posted, seen), seen, j.workplace)
         for j in jobs
     ]  # fmt: skip
-    with connect() as con, con.cursor() as cur:
-        cur.executemany(query("raw/save"), rows)
+    with connect() as con:
+        con.executemany(query("raw/save"), rows)
 
 
 def load_raw() -> list[RawJob]:

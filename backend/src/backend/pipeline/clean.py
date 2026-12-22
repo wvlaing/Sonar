@@ -183,7 +183,6 @@ def _build(
     # ATS data first, then what the title/locations say. A job with neither is "Omitted"
     # if its company states it on other jobs (so we know it matters), else left blank.
     mode = places.workplace(job.workplace) or found_mode
-    mode = places.workplace(job.workplace) or found_mode
     # "US" / "United States" and nothing more specific counts as remote
     if not mode and in_us and all(places.is_country_wide_us(p) for p in in_us):
         mode = "Remote"
@@ -207,7 +206,7 @@ def rebuild() -> int:
     jobs_clean from what is left, so rule changes reach old jobs too and the dropped
     ones are gone from clean as well. Returns how many clean jobs there are.
 
-    Known flaw (see TODO.md): nothing remembers a dropped job, so one that its board
+    Known flaw (see README.MD): nothing remembers a dropped job, so one that its board
     refreshes and re-dates comes back as new on the next pull. Accepted."""
     dropped = database.prune_older_than(days_ago(config.MAX_AGE_KEPT_DAYS))
     if dropped:

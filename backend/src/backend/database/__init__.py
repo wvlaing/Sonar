@@ -1,12 +1,11 @@
-"""Everything that talks to Postgres. Use it as `from backend import database as db`."""
+"""Everything that talks to the database. Use it as `from backend import database as db`."""
 
 from backend.database.clean._jobs import delete_clean_for, load_clean, replace_clean
 from backend.database.connection import (
     Result,
     connect,
-    ensure_database,
-    ensure_tables,
     run_sql,
+    setup,
 )
 from backend.database.filters._filters import (
     add_filter,
@@ -35,15 +34,6 @@ from backend.database.raw._jobs import (
 )
 from backend.database.settings._settings import load_settings, save_settings
 
-
-def setup() -> bool:
-    """Make sure the database and its tables are there. True if the database itself
-    was created."""
-    created_database = ensure_database()
-    ensure_tables()
-    return created_database
-
-
 __all__ = [
     "Result",
     "add_filter",
@@ -53,8 +43,6 @@ __all__ = [
     "delete_clean_for",
     "delete_org",
     "delete_raw_for",
-    "ensure_database",
-    "ensure_tables",
     "export_orgs",
     "known_ids",
     "load_clean",

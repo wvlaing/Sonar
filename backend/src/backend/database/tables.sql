@@ -1,5 +1,6 @@
--- Times are TIMESTAMPTZ: Postgres keeps the exact moment and the Python side
--- decides the clock (UTC for raw, Eastern for clean, see models.CleanJob).
+-- TIMESTAMP, LIST and BOOLEAN are converted by connection.py: times are stored as
+-- UTC text, lists as JSON and true/false as 1/0. The Python side decides the clock
+-- (UTC for raw, Eastern for clean, see models.CleanJob).
 
 CREATE TABLE IF NOT EXISTS jobs_raw (
     ats        TEXT NOT NULL,
@@ -7,9 +8,9 @@ CREATE TABLE IF NOT EXISTS jobs_raw (
     role_id    TEXT NOT NULL,
     title      TEXT NOT NULL,
     url        TEXT,
-    locations  TEXT[] NOT NULL,
-    posted     TIMESTAMPTZ NOT NULL,
-    seen       TIMESTAMPTZ NOT NULL,
+    locations  LIST NOT NULL,
+    posted     TIMESTAMP NOT NULL,
+    seen       TIMESTAMP NOT NULL,
     workplace  TEXT NOT NULL,
     PRIMARY KEY (org_name, role_id)
 );
@@ -19,10 +20,10 @@ CREATE TABLE IF NOT EXISTS jobs_clean (
     org_name   TEXT NOT NULL,
     role_id    TEXT NOT NULL,
     title      TEXT NOT NULL,
-    posted     TIMESTAMPTZ NOT NULL,
-    seen       TIMESTAMPTZ NOT NULL,
+    posted     TIMESTAMP NOT NULL,
+    seen       TIMESTAMP NOT NULL,
     url        TEXT,
-    places     TEXT[] NOT NULL,
+    places     LIST NOT NULL,
     workplace  TEXT NOT NULL,
     PRIMARY KEY (org_name, role_id)
 );
@@ -35,7 +36,6 @@ CREATE TABLE IF NOT EXISTS jobs_clean (
 -- button (a full pull still reads it). `pull_seconds` is how long its last pull took.
 -- `default_workplace` (Remote / Onsite / Hybrid, NULL = none) is shown for this
 -- company's jobs that don't say, instead of "Omitted". Set from the Orgs tab.
--- (An older database gets the column from scripts/add_default_workplace.py.)
 CREATE TABLE IF NOT EXISTS orgs (
     name              TEXT PRIMARY KEY,
     ats               TEXT NOT NULL,
@@ -44,9 +44,6 @@ CREATE TABLE IF NOT EXISTS orgs (
     pull_seconds      REAL,
     default_workplace TEXT
 );
--- an orgs table made before those two columns
-ALTER TABLE orgs ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE orgs ADD COLUMN IF NOT EXISTS pull_seconds REAL;
 
 -- what you don't want to see, edited on the page's Filters tab. `applies_to` is an
 -- org's name, or '' for every company. `kind` is one of:
@@ -59,7 +56,7 @@ CREATE TABLE IF NOT EXISTS filters (
     keyword    TEXT NOT NULL
 );
 CREATE UNIQUE INDEX IF NOT EXISTS filters_once
-    ON filters (applies_to, kind, lower(keyword));
+    ON filters (applies_to, kind, keyword COLLATE NOCASE);
 
 -- the page's settings (gear icon), one row per setting: days_shown, page_size.
 -- A setting with no row uses its default from config.py.

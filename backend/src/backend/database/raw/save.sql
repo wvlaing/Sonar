@@ -3,7 +3,7 @@
 -- A missing workplace never replaces one we already had.
 INSERT INTO jobs_raw (ats, org_name, role_id, title, url,
                       locations, posted, seen, workplace)
-VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (org_name, role_id) DO UPDATE SET
     ats       = excluded.ats,
     title     = excluded.title,

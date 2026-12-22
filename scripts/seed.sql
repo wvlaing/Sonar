@@ -1,4 +1,5 @@
 -- Starter companies and filters. Edit freely. Rows already there are skipped.
+-- Load from backend/:  uv run sonar sql -f ../scripts/seed.sql
 -- In filters, applies_to '' means every company.
 
 INSERT INTO orgs (name, ats, uri) VALUES

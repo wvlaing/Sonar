@@ -1,14 +1,32 @@
-"""Connecting to Postgres, setting up the database, and loading the .sql files."""
+"""Opening the SQLite database, setting up its tables, and loading the .sql files."""
 
+import json
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import NamedTuple
 
-import psycopg
-from psycopg import sql
-
-from backend.config import DB_CONNECT, DB_NAME
+from backend.config import DB_PATH
 
 DB_DIR = Path(__file__).parent
+
+
+def _save_time(value: datetime) -> str:
+    """Always UTC in one format, so comparing the text compares the times."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC).isoformat(" ", "microseconds")
+
+
+# SQLite has no time, list or true/false types. These convert them, going by the
+# column types in tables.sql.
+sqlite3.register_adapter(datetime, _save_time)
+sqlite3.register_adapter(list, json.dumps)
+sqlite3.register_converter("TIMESTAMP", lambda b: datetime.fromisoformat(b.decode()))
+sqlite3.register_converter("LIST", json.loads)
+sqlite3.register_converter("BOOLEAN", lambda b: b != b"0")
 
 
 def query(name: str) -> str:
@@ -16,40 +34,26 @@ def query(name: str) -> str:
     return (DB_DIR / f"{name}.sql").read_text(encoding="utf-8")
 
 
-def connect(dbname: str = DB_NAME, **options) -> psycopg.Connection:
-    """Use as `with connect() as con:`, which commits and closes. Times come back
-    in UTC whatever the server's own clock is set to."""
-    return psycopg.connect(
-        dbname=dbname,
-        connect_timeout=10,
-        options="-c timezone=UTC",
-        **DB_CONNECT,
-        **options,
-    )
-
-
-def ensure_database() -> bool:
-    """Connect, creating the database if it isn't there. True if it was created.
-    This stays in Python: CREATE DATABASE can't take its name as a parameter."""
+@contextmanager
+def connect() -> Iterator[sqlite3.Connection]:
+    """Use as `with connect() as con:`, which commits (or rolls back) and closes."""
+    con = sqlite3.connect(DB_PATH, timeout=30, detect_types=sqlite3.PARSE_DECLTYPES)
     try:
-        connect().close()
-        return False
-    except psycopg.OperationalError as error:
-        # Ask the server's built-in database whether ours exists.
-        with connect("postgres", autocommit=True) as con:
-            found = con.execute(
-                "SELECT 1 FROM pg_database WHERE datname = %s", (DB_NAME,)
-            ).fetchone()
-            if found:
-                raise error  # it exists, so the problem is something else
-            con.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(DB_NAME)))
-        return True
+        with con:
+            yield con
+    finally:
+        con.close()
 
 
-def ensure_tables() -> None:
-    """Create whatever is missing."""
+def setup() -> bool:
+    """Create the database file and any missing tables. True if the file is new."""
+    created = not DB_PATH.exists()
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with connect() as con:
-        con.execute(query("tables"))
+        # lets the page keep reading while a pull is writing
+        con.execute("PRAGMA journal_mode=WAL")
+        con.executescript(query("tables"))
+    return created
 
 
 class Result(NamedTuple):
@@ -57,7 +61,21 @@ class Result(NamedTuple):
 
     columns: list[str]  # empty when it returned no rows (INSERT, UPDATE, CREATE...)
     rows: list[tuple]
-    rowcount: int  # rows returned or changed, -1 when that doesn't apply
+    rowcount: int  # rows changed, -1 when that doesn't apply
+
+
+def _statements(text: str) -> Iterator[str]:
+    """Split into single statements (SQLite runs only one at a time). A ';' inside
+    quotes or a comment doesn't split."""
+    buffer = ""
+    for piece in text.split(";"):
+        buffer += piece + ";"
+        if sqlite3.complete_statement(buffer):
+            if buffer.strip() != ";":
+                yield buffer
+            buffer = ""
+    if buffer.strip() != ";":
+        yield buffer  # unfinished, so SQLite reports what is wrong with it
 
 
 def run_sql(text: str) -> list[Result]:
@@ -65,13 +83,10 @@ def run_sql(text: str) -> list[Result]:
     if any fails none of them stick."""
     results: list[Result] = []
     with connect() as con:
-        cur = con.execute(text)
-        while True:
-            if cur.description:
-                columns = [col.name for col in cur.description]
-                results.append(Result(columns, cur.fetchall(), cur.rowcount))
-            else:
-                results.append(Result([], [], cur.rowcount))
-            if not cur.nextset():
-                break
+        con.execute("BEGIN")
+        for statement in _statements(text):
+            cur = con.execute(statement)
+            columns = [col[0] for col in cur.description or []]
+            rows = cur.fetchall()
+            results.append(Result(columns, rows, cur.rowcount))
     return results

@@ -11,9 +11,9 @@ def replace_clean(jobs: list[CleanJob]) -> None:
          j.workplace)
         for j in jobs
     ]  # fmt: skip
-    with connect() as con, con.cursor() as cur:
-        cur.execute(query("clean/clear"))
-        cur.executemany(query("clean/insert"), rows)
+    with connect() as con:
+        con.execute(query("clean/clear"))
+        con.executemany(query("clean/insert"), rows)
 
 
 def load_clean() -> list[CleanJob]:
