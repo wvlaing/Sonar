@@ -1,0 +1,26 @@
+{
+  "name": "Sonar",
+  "short_name": "Sonar",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1e5294",
+  "theme_color": "#1e5294",
+  "icons": [
+    {
+      "src": "/sonar-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/sonar-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/sonar-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
