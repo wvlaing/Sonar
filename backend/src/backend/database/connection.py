@@ -74,7 +74,7 @@ def _statements(text: str) -> Iterator[str]:
             if buffer.strip() != ";":
                 yield buffer
             buffer = ""
-    if buffer.strip() != ";":
+    if buffer.strip() not in ("", ";"):
         yield buffer  # unfinished, so SQLite reports what is wrong with it
 
 

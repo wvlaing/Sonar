@@ -1,50 +1,61 @@
-# To Do:
+# Sonar
 
-- **CLI:** Unify `work_mode` and `workplace`.
-- **ATS integrations:** Add support for additional ATS platforms.
-- **Workplace detection:** Improve consistency and coverage.
-- **Salary extraction:** Investigate ways to capture salary information.
-- **Duplicates:** De-duplicate postings [same diff location same title]
-- **Simplify:** Simplify postings with several locations (keep desired locations only)
-- **Database:** Consolidate `database/`, which is spread over many small files.
-- **UX:** Work in progress, `filters` tab needs a ton of work. (switch from words to symbols to start)
+See the jobs you want and none you don't, with no ads or irrelevant "sponsored" listings.
 
----
+Sonar collects postings straight from company career sites and sorts them newest first by default.
 
-# Data
+## Design Philosophy
+
+1. **Leave doors open.** Like a submarine's sonar ping, pick up everything out there first, then tune what shows on the return. It's better to throw out 10 irrelevant jobs than to find none.
+2. **Take out the trash.** Job titles have no real standard. Assume they are vague, inconsistent, and so stuffed with SEO keywords that a search for "doctor" still returns contract janitorial positions. Rather than hunt for the good ones in that mountain of nonsense, throw out what you know you don't want, then search what's left.
+3. **Get there early.** See jobs soon after they're posted, so your application has a better chance of being seen.
+
+The design choices below follow from these.
+
+## How To
+
+### Load the starter data
+
+To add the starter companies and filters, run this from `backend/`:
+
+```sh
+uv run sonar sql -f ../scripts/seed.sql
+```
+
+These will help you get up and running and can easily be removed later.
+
+### Back up or move your data
 
 Everything is stored in `data/sonar.db`, created on first run. To move Sonar, stop it and copy the `data/` folder along with it.
 
-Starter companies and filters (from `backend/`): `uv run sonar sql -f ../scripts/seed.sql`
+## Notes and Limitations
 
----
+### Assumptions
 
-# Notes & Limitations
----
-### Known Assumptions
+- **United States with no specified office:** Treated as remote, since a country-only requirement very likely means this.
+- **Apple:** Treated as hybrid, based on firsthand information from an Apple employee. Apple does not consistently advertise work arrangements.
 
-- **United States without a specified office:** Assumed to be remote, as U.S. requirement but no further details is very likely to indicate this.
+### Edge case: expired jobs can return as new
 
-- **Apple:** Assumed to be hybrid based on firsthand information from an Apple employee. Apple does not consistently advertise work arrangements.
+Cleaning deletes jobs older than `MAX_AGE_KEPT_DAYS` (set in `config.py`) from `jobs_raw`, which is used to build `jobs_clean`. No record of a deleted job is kept, so if a later pull returns the same `(org_name, role_id)` (the key defined in `tables.sql`), it is saved again as new.
 
-### Edge Cases
----
-#### 1. Expired jobs can return and be classified as new
+- **Boards with no posted date:** `posted` defaults to the date first seen. A job still listed after `MAX_AGE_KEPT_DAYS` is deleted, then saved on the next pull with a fresh date. This can repeat indefinitely.
+- **Boards that return all listings (e.g., Ashby):** Old jobs are saved and then deleted during the same cleaning run, which inflates the pull's "new" count.
 
-Cleaning deletes jobs older than `MAX_AGE_KEPT_DAYS` (defined in `config.py`) from `jobs_raw`, which is used to build `jobs_clean`. Once deleted, there is no record that the job previously existed.
+This is a deliberate trade-off for simplicity. It lets evergreen roles (high turnover or continuous hiring) resurface, and storage doesn't grow with every job ever deleted. If it becomes a problem, a table of pruned job IDs could prevent re-saving.
 
-The job's unique identifier (effectively its primary key) is `(org_name, role_id)`, as defined in `tables.sql`. Once that record is deleted, the job can be saved again if the job board renews, modifies, or updates its posting date.
+## Roadmap
 
-**Related side effects:**
+### Soon
 
-- **Boards that provide no posted date:** `posted` defaults to the date first seen. If the job remains listed after 360 days, it is deleted and then saved again on the next pull with a fresh date, effectively resetting its retention period. This can repeat indefinitely.
-- **Boards that return all listings (e.g., Ashby):** Jobs older than 360 days are still returned, saved, and then deleted during the same cleaning run. They are included in the pull's "new" count, inflating it.
+- **Dates:** Improve handling for ATS platforms that don't provide a posted date. These jobs are currently treated as just posted. Instead, date them to the earliest time they could have been posted (such as the previous pull), so confirmed dates take priority over estimates.
+- **Filters UX:** The `filters` tab is a work in progress and needs a lot of attention, starting with replacing words with symbols.
+- **Workplace detection:** Improve consistency and coverage.
+- **Locations:** Simplify postings with several locations, keeping only desired ones.
+- **Duplicates:** De-duplicate postings that share a title, including across locations.
 
-**Why this is intentional:**
+### Eventually
 
-This is a deliberate simplicity trade-off:
-- It avoids maintaining a separate record of every previously pruned job.
-- It allows evergreen postings (e.g., high-turnover or continuously hiring positions) to reappear rather than being permanently excluded.
-- It avoids theoretically unbounded storage growth from retaining every deleted job identifier.
-
-If this behavior ever becomes problematic, a separate table could track pruned job IDs and prevent them from being saved again.
+- **Database:** Consolidate the `database/` folder, which is spread over many small files.
+- **ATS integrations:** Support additional ATS platforms.
+- **Salary extraction:** Investigate ways to capture salary information.
