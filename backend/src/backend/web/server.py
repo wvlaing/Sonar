@@ -79,11 +79,19 @@ class SettingsEdit(BaseModel):
     show_unused_filters: bool
 
 
-class NewCompany(BaseModel):
-    """The body of POST /api/companies/add."""
+class CompanyTest(BaseModel):
+    """The body of POST /api/companies/test."""
 
     name: str
     url: str
+
+
+class NewCompany(BaseModel):
+    """The body of POST /api/companies/add: the name, and what the test found."""
+
+    name: str
+    ats: str
+    uri: str
 
 
 @dataclass
@@ -318,9 +326,15 @@ def delete_company(gone: CompanyDelete):
     return companies_view()
 
 
+@app.post("/api/companies/test")
+def test_new_company(new: CompanyTest):
+    ats, uri = add.test(new.name, new.url)
+    return {"ats": ats, "uri": uri}
+
+
 @app.post("/api/companies/add")
 def post_new_company(new: NewCompany):
-    message = add.add(new.name, new.url)
+    message = add.add(new.name, new.ats, new.uri)
     return {"message": message, **companies_view()}
 
 

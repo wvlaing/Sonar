@@ -6,6 +6,16 @@
 - **Salary extraction:** Investigate ways to capture salary information.
 - **Duplicates:** De-duplicate postings [same diff location same title]
 - **Simplify:** Simplify postings with several locations (keep desired locations only)
+- **Database:** Consolidate `database/`, which is spread over many small files.
+- **UX:** Work in progress, `filters` tab needs a ton of work. (switch from words to symbols to start)
+
+---
+
+# Data
+
+Everything is stored in `data/sonar.db`, created on first run. To move Sonar, stop it and copy the `data/` folder along with it.
+
+Starter companies and filters (from `backend/`): `uv run sonar sql -f ../scripts/seed.sql`
 
 ---
 
@@ -21,8 +31,6 @@
 ---
 #### 1. Expired jobs can return and be classified as new
 
-**1. Expired jobs can return and be classified as new**
-
 Cleaning deletes jobs older than `MAX_AGE_KEPT_DAYS` (defined in `config.py`) from `jobs_raw`, which is used to build `jobs_clean`. Once deleted, there is no record that the job previously existed.
 
 The job's unique identifier (effectively its primary key) is `(org_name, role_id)`, as defined in `tables.sql`. Once that record is deleted, the job can be saved again if the job board renews, modifies, or updates its posting date.
@@ -39,24 +47,4 @@ This is a deliberate simplicity trade-off:
 - It allows evergreen postings (e.g., high-turnover or continuously hiring positions) to reappear rather than being permanently excluded.
 - It avoids theoretically unbounded storage growth from retaining every deleted job identifier.
 
-If this behavior ever becomes problematic, a separate table could track pruned job IDs and prevent them from being saved again, similar to the former `jobs_pruned` table.
-
-**1. Expired jobs can return and be classified as new**
-
-Cleaning deletes jobs older than `MAX_AGE_KEPT_DAYS` (defined in `config.py`) from `jobs_raw`, which is used to build `jobs_clean`. Once deleted, there is no record that the job previously existed.
-
-The job's unique identifier (effectively its primary key) is `(org_name, role_id)`, as defined in `tables.sql`. Once that record is deleted, the job can be saved again if the job board renews, modifies, or updates its posting date.
-
-**Related side effects:**
-
-- **Boards that provide no posted date:** `posted` defaults to the date first seen. If the job remains listed after 360 days, it is deleted and then saved again on the next pull with a fresh date, effectively resetting its retention period. This can repeat indefinitely.
-- **Boards that return all listings (e.g., Ashby):** Jobs older than 360 days are still returned, saved, and then deleted during the same cleaning run. They are included in the pull's "new" count, inflating it.
-
-**Why this is intentional:**
-
-This is a deliberate simplicity trade-off:
-- It avoids maintaining a separate record of every previously pruned job.
-- It allows evergreen postings (e.g., high-turnover or continuously hiring positions) to reappear rather than being permanently excluded.
-- It avoids theoretically unbounded storage growth from retaining every deleted job identifier.
-
-If this behavior ever becomes problematic, a separate table could track pruned job IDs and prevent them from being saved again, similar to the former `jobs_pruned` table.
+If this behavior ever becomes problematic, a separate table could track pruned job IDs and prevent them from being saved again.

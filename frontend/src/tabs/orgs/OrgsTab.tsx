@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { getJSON, postJSON, type CompaniesResponse } from '../../api'
+import { Icon } from '../../components/Icon'
 import { HeaderPortal, type HeaderSlots } from '../../components/HeaderPortal'
 import { ResizableTable, type Col } from '../../components/ResizableTable'
 import { SortButton } from '../../components/SortButton'
@@ -48,8 +49,12 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   const [name, setName] = useState('')
   const [url, setUrl] = useState('')
   const [result, setResult] = useState({ text: '', failed: false }) // shown in the header
-  // Editing: renames, deletions and a company being added are held here (by the company's
-  // current name) and only reach the server on Save.
+  // The + row. `tested` is what the test found for `url`; editing the link clears it.
+  const [addOpen, setAddOpen] = useState(false)
+  const [tested, setTested] = useState<{ url: string; ats: string; uri: string } | null>(null)
+  const [busy, setBusy] = useState(false) // testing or adding
+  // Editing: renames and deletions are held here (by the company's current name) and
+  // only reach the server on Save.
   const [editing, setEditing] = useState(false)
   const [renames, setRenames] = useState<Record<string, string>>({})
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
@@ -87,8 +92,6 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     setRenames({})
     setRemoved(new Set())
     setDefaults({})
-    setName('')
-    setUrl('')
     setResult({ text: '', failed: false })
     setEditing(true)
   }
@@ -99,8 +102,50 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     setRenames({})
     setRemoved(new Set())
     setDefaults({})
+  }
+
+  function closeAdd() {
+    setAddOpen(false)
     setName('')
     setUrl('')
+    setTested(null)
+    setResult({ text: '', failed: false })
+  }
+
+  const ready = name.trim() !== '' && url.trim() !== ''
+  const passed = tested !== null && tested.url === url.trim()
+
+  // the form's one submit button: test first, then save what the test found
+  async function testOrAdd(e: FormEvent) {
+    e.preventDefault()
+    if (busy || !ready) return
+    setBusy(true)
+    try {
+      if (passed) {
+        const res = await postJSON<CompaniesResponse & { message: string }>('/api/companies/add', {
+          name: name.trim(),
+          ats: tested.ats,
+          uri: tested.uri,
+        })
+        setData(res)
+        closeAdd()
+        setResult({ text: res.message, failed: false })
+        onChanged()
+      } else {
+        const link = url.trim()
+        setResult({ text: 'Testing the link…', failed: false })
+        const found = await postJSON<{ ats: string; uri: string }>('/api/companies/test', {
+          name: name.trim(),
+          url: link,
+        })
+        setTested({ url: link, ...found })
+        setResult({ text: `Found ${found.ats}. Save to add it.`, failed: false })
+      }
+    } catch (err) {
+      fail(err)
+    } finally {
+      setBusy(false)
+    }
   }
 
   function openRow(company: string) {
@@ -119,17 +164,12 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   const changedDefaults = (data?.companies ?? []).filter(
     (c) => !removed.has(c.name) && (defaults[c.name] ?? c.default_workplace) !== c.default_workplace,
   )
-  const adding = name.trim() !== '' || url.trim() !== '' // a company typed in the add row
-  const dirty = removed.size > 0 || changedNames.length > 0 || changedDefaults.length > 0 || adding
+  const dirty = removed.size > 0 || changedNames.length > 0 || changedDefaults.length > 0
 
   async function save() {
     if (saving) return
     if (changedNames.some(([, now]) => !now.trim())) {
       fail(new Error("A company can't have a blank name. Fill it in, or delete it from its pencil."))
-      return
-    }
-    if (adding && (!name.trim() || !url.trim())) {
-      fail(new Error('To add a company, fill in both its name and a link to one of its job postings.'))
       return
     }
     const gone = [...removed]
@@ -145,8 +185,6 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     setSaving(true)
     let last: CompaniesResponse | null = null
     let done = 0
-    let message = ''
-    if (adding) setResult({ text: 'Finding the ATS for the new company…', failed: false })
     try {
       for (const name of gone) {
         last = await postJSON<CompaniesResponse>('/api/companies/delete', { name })
@@ -163,18 +201,8 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
         last = await postJSON<CompaniesResponse>('/api/companies/rename', { name, new_name })
         done++
       }
-      if (adding) {
-        const res = await postJSON<CompaniesResponse & { message: string }>('/api/companies/add', {
-          name: name.trim(),
-          url: url.trim(),
-        })
-        last = res
-        message = res.message
-        done++
-      }
       if (last) setData(last)
       discard()
-      if (message) setResult({ text: message, failed: false })
     } catch (err) {
       fail(err)
       // show what the server has now and keep the rest of the edits; Save then only
@@ -223,34 +251,63 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
         </span>
       </HeaderPortal>
       <HeaderPortal slot={slots.refresh} visible={visible}>
-        {editing && dirty && (
-          <button type="button" className="btn" disabled={saving} onClick={discard}>
-            Discard
+        {editing && dirty ? (
+          <>
+            <button
+              type="button"
+              className="btn icon-btn primary"
+              title="Save changes"
+              aria-label="Save changes"
+              disabled={saving}
+              onClick={() => void save()}
+            >
+              <Icon name="save" />
+            </button>
+            <button
+              type="button"
+              className="btn icon-btn"
+              title="Discard changes"
+              aria-label="Discard changes"
+              disabled={saving}
+              onClick={discard}
+            >
+              <Icon name="close" />
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={'btn icon-btn' + (editing ? ' on' : '')}
+            title={editing ? 'Done editing' : 'Edit companies'}
+            aria-label="Edit companies"
+            aria-pressed={editing}
+            disabled={saving || (!editing && !data)}
+            onClick={editing ? discard : startEditing}
+          >
+            <Icon name="pencil" />
           </button>
         )}
         <button
           type="button"
-          className={'btn' + (editing && dirty ? ' primary' : '')}
-          disabled={saving || (!editing && !data)}
-          onClick={editing ? (dirty ? () => void save() : discard) : startEditing}
+          className={'btn icon-btn' + (addOpen ? ' on' : '')}
+          title="Add a company"
+          aria-label="Add a company"
+          aria-expanded={addOpen}
+          disabled={busy}
+          onClick={addOpen ? closeAdd : () => setAddOpen(true)}
         >
-          {saving ? 'Saving…' : editing ? (dirty ? 'Save' : 'Done') : 'Edit'}
+          <Icon name="plus" />
         </button>
       </HeaderPortal>
 
-      {editing && (
-        <form
-          className="add-form"
-          onSubmit={(e: FormEvent) => {
-            e.preventDefault() // Enter in either box saves, same as the Save button
-            if (dirty) void save()
-          }}
-        >
+      {addOpen && (
+        <form className="add-form" onSubmit={testOrAdd}>
           <div className="fields">
             <input
               aria-label="Company to add"
               placeholder="Company to add"
               autoComplete="off"
+              autoFocus
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
@@ -261,9 +318,32 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
               placeholder="Link to a job posting"
               autoComplete="off"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value)
+                setTested(null)
+                setResult({ text: '', failed: false })
+              }}
             />
           </div>
+          <button
+            type="submit"
+            className={'btn icon-btn' + (passed ? ' primary' : '')}
+            title={passed ? 'Save this company' : 'Test the link'}
+            aria-label={passed ? 'Save this company' : 'Test the link'}
+            disabled={busy || !ready}
+          >
+            <Icon name={passed ? 'save' : 'test'} />
+          </button>
+          <button
+            type="button"
+            className="btn icon-btn"
+            title="Discard"
+            aria-label="Discard new company"
+            disabled={busy}
+            onClick={closeAdd}
+          >
+            <Icon name="close" />
+          </button>
         </form>
       )}
 

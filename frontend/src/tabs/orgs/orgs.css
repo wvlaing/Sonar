@@ -1,4 +1,40 @@
-/* Orgs tab: the add form sits on one row above the table, only while editing */
+/* Square icon buttons, in the header and on the add row */
+button.btn.icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+}
+
+/* grey like the gear, unless highlighted */
+button.btn.icon-btn:not(.primary, .on) {
+  color: var(--muted);
+}
+
+button.btn.icon-btn:not(.primary):hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.icon-btn svg {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* bigger than the rest, so the checklist is readable */
+.icon-btn svg.icon-test {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+/* Orgs tab: the + button opens the add form, one row above the table */
 .add-form {
   display: flex;
   flex-wrap: wrap;

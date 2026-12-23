@@ -133,8 +133,8 @@ h2 {
 
 .refresh svg,
 .gear svg {
-  width: 18px;
-  height: 18px;
+  width: 1.4rem;
+  height: 1.4rem;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
