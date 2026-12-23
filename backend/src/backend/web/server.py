@@ -76,6 +76,7 @@ class SettingsEdit(BaseModel):
 
     days_shown: int
     page_size: int
+    show_unused_filters: bool
 
 
 class NewCompany(BaseModel):
@@ -260,8 +261,7 @@ def get_filters():
 
 @app.post("/api/filters")
 def post_filters(edit: FilterEdit):
-    names = [o["name"] for o in database.load_orgs()]
-    edit_filter(edit.action, edit.applies_to, edit.type, edit.keyword, names)
+    edit_filter(edit.action, edit.applies_to, edit.type, edit.keyword)
     return filters_view(len(load_view()))
 
 
@@ -272,7 +272,7 @@ def get_settings():
 
 @app.post("/api/settings")
 def post_settings(edit: SettingsEdit):
-    settings.save(edit.days_shown, edit.page_size)
+    settings.save(edit.days_shown, edit.page_size, edit.show_unused_filters)
     return settings_view()
 
 
@@ -303,7 +303,8 @@ def rename_company(edit: CompanyRename):
     if not new:
         raise FilterError("A company needs a name")
     taken = [*(o["name"] for o in database.load_orgs()), *database.raw_counts()]
-    if any(n != edit.name and n.casefold() == new.casefold() for n in taken):
+    old = edit.name.casefold()
+    if any(n.casefold() != old and n.casefold() == new.casefold() for n in taken):
         raise FilterError(f"There is already a company called {new!r}")
     if not database.rename_org(edit.name, new):
         raise FilterError(f"Unknown company {edit.name!r}")

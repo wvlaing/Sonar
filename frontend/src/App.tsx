@@ -101,6 +101,7 @@ function App() {
         <section className="filters" hidden={tab !== 'filters'}>
           <FiltersTab
             visible={tab === 'filters'}
+            showUnused={settings?.show_unused_filters ?? false}
             onChanged={() => setJobsVersion((v) => v + 1)}
             slots={{ search: searchSlot, status: statusSlot, refresh: refreshSlot }}
           />

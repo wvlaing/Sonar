@@ -32,6 +32,7 @@ export type TreeGroup = {
   name: string;
   count: number;
   open: boolean;
+  unused: boolean; // not in Orgs, so its filters do nothing
   items: Item[];
 };
 
@@ -106,7 +107,9 @@ export function treeGroups(
   terms: string[],
   sort: { key: SortKey; dir: 1 | -1 },
   expanded: ReadonlySet<string>,
-  keepOrder: boolean
+  keepOrder: boolean,
+  unused: ReadonlySet<string>,
+  showUnused: boolean
 ) {
   const groups = groupFilters(rows, names, keepOrder);
   const everyone = groups.filter((g) => g.id === "all");
@@ -121,6 +124,8 @@ export function treeGroups(
   const out: TreeGroup[] = [];
   let matches = 0;
   for (const g of [...everyone, ...companies]) {
+    const isUnused = unused.has(g.name);
+    if (isUnused && !showUnused) continue;
     const sections = g.sections
       .map((sec) => ({
         sec,
@@ -150,7 +155,14 @@ export function treeGroups(
           }))
         )
       : [];
-    out.push({ id: g.id, name: g.name, count, open, items });
+    out.push({
+      id: g.id,
+      name: g.name,
+      count,
+      open,
+      unused: isUnused,
+      items
+    });
   }
   return { groups: out, matches };
 }

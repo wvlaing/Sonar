@@ -32,6 +32,11 @@
   border-radius: 4px;
 }
 
+/* overrides the width the number boxes get */
+.settings-field .settings-check input {
+  width: auto;
+}
+
 .settings-hint {
   display: block;
   color: var(--muted);

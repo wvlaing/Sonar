@@ -1,7 +1,5 @@
 """The orgs we pull from, kept in the orgs table. The SQL is in this folder."""
 
-from pathlib import Path
-
 from backend.database.connection import connect, query
 from backend.models import Org
 
@@ -72,18 +70,15 @@ def save_pull_seconds(seconds: dict[str, float]) -> None:
         )
 
 
-def export_orgs(path: Path | None = None) -> None:
-    """Print the orgs, or write them to `path`. Only a view: nothing reads it back,
-    so change orgs in the database."""
+def export_orgs() -> None:
+    """Print the orgs."""
     orgs = load_orgs()
     name_width = max((len(o["name"]) for o in orgs), default=0)
     ats_width = max((len(o["ats"]) for o in orgs), default=0)
-    text = "\n".join(
-        f"{o['name']:<{name_width}}  {o['ats']:<{ats_width}}  {o['uri']}"
-        + ("" if o["enabled"] else "  (hidden)")
-        for o in orgs
+    print(
+        "\n".join(
+            f"{o['name']:<{name_width}}  {o['ats']:<{ats_width}}  {o['uri']}"
+            + ("" if o["enabled"] else "  (hidden)")
+            for o in orgs
+        )
     )
-    if path is None:
-        print(text)
-    else:
-        path.write_text(text + "\n", encoding="utf-8")

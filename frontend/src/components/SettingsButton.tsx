@@ -13,6 +13,7 @@ export function SettingsButton({ settings, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [days, setDays] = useState('')
   const [pageSize, setPageSize] = useState('')
+  const [showUnused, setShowUnused] = useState(false)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -20,6 +21,7 @@ export function SettingsButton({ settings, onSaved }: Props) {
     if (!settings) return
     setDays(String(settings.days_shown))
     setPageSize(String(settings.page_size))
+    setShowUnused(settings.show_unused_filters)
     setError('')
     dialog.current?.showModal()
   }
@@ -31,6 +33,7 @@ export function SettingsButton({ settings, onSaved }: Props) {
       const res = await postJSON<Settings>('/api/settings', {
         days_shown: Number(days),
         page_size: Number(pageSize),
+        show_unused_filters: showUnused,
       })
       onSaved(res)
       dialog.current?.close()
@@ -99,6 +102,20 @@ export function SettingsButton({ settings, onSaved }: Props) {
                 onChange={(e) => setPageSize(e.target.value)}
               />
             </label>
+          </div>
+
+          <div className="settings-field">
+            <label className="settings-check">
+              <input
+                type="checkbox"
+                checked={showUnused}
+                onChange={(e) => setShowUnused(e.target.checked)}
+              />{' '}
+              Show unused filters
+            </label>
+            <span className="settings-hint">
+              Filters for companies not in Orgs, shown in italics.
+            </span>
           </div>
 
           {error && <p className="settings-error">{error}</p>}

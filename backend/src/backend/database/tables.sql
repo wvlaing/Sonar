@@ -55,10 +55,19 @@ CREATE TABLE IF NOT EXISTS filters (
     kind       TEXT NOT NULL,
     keyword    TEXT NOT NULL
 );
-CREATE UNIQUE INDEX IF NOT EXISTS filters_once
-    ON filters (applies_to, kind, keyword COLLATE NOCASE);
 
--- the page's settings (gear icon), one row per setting: days_shown, page_size.
+-- Capitalisation doesn't make a new company or filter. The DELETE and DROP bring
+-- a database made before this rule up to date.
+CREATE UNIQUE INDEX IF NOT EXISTS orgs_once ON orgs (name COLLATE NOCASE);
+DELETE FROM filters WHERE rowid NOT IN (
+    SELECT MIN(rowid) FROM filters GROUP BY lower(applies_to), kind, lower(keyword)
+);
+DROP INDEX IF EXISTS filters_once;
+CREATE UNIQUE INDEX filters_once
+    ON filters (applies_to COLLATE NOCASE, kind, keyword COLLATE NOCASE);
+
+-- the page's settings (gear icon), one row per setting: days_shown, page_size,
+-- show_unused_filters.
 -- A setting with no row uses its default from config.py.
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,

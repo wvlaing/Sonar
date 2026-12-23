@@ -27,11 +27,12 @@ const COLUMNS: FilterCol[] = [
 
 type Props = {
   visible: boolean
+  showUnused: boolean // the gear's setting
   onChanged: () => void // an edit changed which jobs pass the filters
   slots: HeaderSlots // spots in the page header that this tab draws into
 }
 
-export function FiltersTab({ visible, onChanged, slots }: Props) {
+export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
   // null until the first read; read again each time the tab is shown, so edits to
   // filters.json show
   const { data, setData, loadFailed } = useLoadWhenShown<FiltersResponse>('/api/filters', visible)
@@ -56,9 +57,10 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
     () => (editing ? draft : (data?.rows ?? [])),
     [editing, draft, data],
   )
+  const unused = useMemo(() => new Set(data?.unused), [data])
   const tree = useMemo(
-    () => treeGroups(shownRows, data?.companies ?? [], terms, sort, expanded, editing),
-    [shownRows, data, terms, sort, expanded, editing],
+    () => treeGroups(shownRows, data?.companies ?? [], terms, sort, expanded, editing, unused, showUnused),
+    [shownRows, data, terms, sort, expanded, editing, unused, showUnused],
   )
   const searching = terms.length > 0
 
@@ -166,7 +168,8 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
     }
   }
 
-  const total = shownRows.length
+  // hidden filters aren't counted
+  const total = showUnused ? shownRows.length : shownRows.filter((r) => !unused.has(r.applies_to)).length
   const countText = searching
     ? `${fmt.format(tree.matches)} of ${fmt.format(total)} filters`
     : `${fmt.format(total)} filters`
@@ -193,7 +196,7 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
           key: g.id,
           rows: (
             <>
-              <tr className={'group-row' + (g.open ? ' open' : '')} onClick={() => toggle('co:' + g.id)}>
+              <tr className={'group-row' + (g.open ? ' open' : '') + (g.unused ? ' unused' : '')} onClick={() => toggle('co:' + g.id)}>
                 <td title={g.name}>{fold(g.open, g.name)}</td>
                 <td className="muted">{g.count === 1 ? '1 filter' : `${g.count} filters`}</td>
               </tr>
@@ -215,7 +218,7 @@ export function FiltersTab({ visible, onChanged, slots }: Props) {
                 const text = item.keyword === item.keyword.trim() ? item.keyword : `"${item.keyword}"`
                 const id = item.id
                 return (
-                  <tr key={id ?? `${item.type}|${item.keyword}`}>
+                  <tr key={id ?? `${item.type}|${item.keyword}`} className={g.unused ? 'unused' : undefined}>
                     <td className="type" title={item.label}>
                       {item.label}
                     </td>

@@ -8,6 +8,7 @@ import httpx
 from backend.models import Raw
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
+RETRIES = 4
 
 
 class RequestOptions(TypedDict, total=False):
@@ -21,14 +22,12 @@ async def request(
     client: httpx.AsyncClient,
     method: str,
     url: str,
-    *,
-    retries: int = 4,
     **options: Unpack[RequestOptions],
 ) -> httpx.Response:
     """Request that backs off and retries on 429/5xx, then raises on any error."""
-    for attempt in range(1, retries + 2):
+    for attempt in range(1, RETRIES + 2):
         r = await client.request(method, url, **options)
-        if r.status_code in RETRY_STATUS and attempt <= retries:
+        if r.status_code in RETRY_STATUS and attempt <= RETRIES:
             wait = r.headers.get("Retry-After", "")
             delay = int(wait) if wait.isdigit() else 2**attempt
             await asyncio.sleep(delay + random.random() * 2)
@@ -41,21 +40,17 @@ async def request(
 async def get(
     client: httpx.AsyncClient,
     url: str,
-    *,
-    retries: int = 4,
     **options: Unpack[RequestOptions],
 ) -> httpx.Response:
-    return await request(client, "GET", url, retries=retries, **options)
+    return await request(client, "GET", url, **options)
 
 
 async def post(
     client: httpx.AsyncClient,
     url: str,
-    *,
-    retries: int = 4,
     **options: Unpack[RequestOptions],
 ) -> httpx.Response:
-    return await request(client, "POST", url, retries=retries, **options)
+    return await request(client, "POST", url, **options)
 
 
 async def gather_lists[T](calls: Iterable[Awaitable[list[T]]]) -> list[T]:

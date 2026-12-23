@@ -9,8 +9,6 @@ Everything the sites list is saved. Throwing out jobs older than MAX_AGE_KEPT_DA
 Orgs switched off on the Companies tab are hidden from the page. A full pull still
 reads them. A refresh skips them only when asked (`only_enabled`, which the page's
 refresh button does), so a refresh run on a server keeps them current.
-
-Run it by hand with `python -m backend.pipeline.pull` (add `full` for a full pull).
 """
 
 import asyncio
@@ -92,10 +90,3 @@ def run(
     kept = clean.rebuild()
     print(f"Done: {result.new} new, {kept} clean jobs, {result.failed} orgs failed")
     return result
-
-
-if __name__ == "__main__":
-    import sys
-
-    database.setup()
-    run(full="full" in sys.argv[1:])

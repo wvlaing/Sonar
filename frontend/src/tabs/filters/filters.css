@@ -38,6 +38,12 @@
   color: var(--muted);
 }
 
+/* a company not in Orgs, and its filters */
+tr.unused,
+tr.unused input {
+  font-style: italic;
+}
+
 td.muted {
   color: var(--muted);
   font-weight: 400;

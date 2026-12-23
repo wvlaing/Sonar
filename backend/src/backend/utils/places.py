@@ -7,7 +7,6 @@
     -> places    ["Austin, TX, United States", "Boston, MA, United States", "San Jose, CA, United States"]
        workplace "Hybrid"        ("Onsite" / "Remote" / "Hybrid" / "")
                                  (clean.py adds "Omitted", see there)
-       review    True if something couldn't be pinned down
 
 The rest of the program only ever sees clean places, so "is it in the US?" is just
 is_non_us(). Everything you'd edit is in the lists at the top: STATES, US_CITIES,
@@ -721,30 +720,27 @@ def _parse_segment(seg: str) -> list[Unit]:
     return units
 
 
-def _render(u: Unit) -> tuple[str, bool]:
-    """-> (text, needs_review)"""
+def _render(u: Unit) -> str:
     if u.region:
-        return u.region, False
+        return u.region
     if u.country and u.country != US:
         parts = [u.city, *u.extra, u.state, u.country]
-        return ", ".join(dict.fromkeys(p for p in parts if p)), False
+        return ", ".join(dict.fromkeys(p for p in parts if p))
 
     city, state = u.city, u.state
     if city and not state and FILL_STATE_FROM_CITY:
         state = CITY_STATE.get(city)
     if city == NYC and state in (None, "NY"):
-        return f"{NYC}, {US}", False
+        return f"{NYC}, {US}"
     if city == "Washington" or (not city and state == "DC"):
-        return f"Washington, DC, {US}", False
+        return f"Washington, DC, {US}"
     if city:
         if not state and city not in CITY_STATE and not u.country:
-            return city, True  # can't tell it's US; leave it bare and flag it
-        return ", ".join(
-            p for p in [city, state, US] if p
-        ), not state and city not in CITY_STATE
+            return city  # can't tell it's US, so leave it bare
+        return ", ".join(p for p in [city, state, US] if p)
     if state:
-        return f"{state}, {US}", False
-    return US, False
+        return f"{state}, {US}"
+    return US
 
 
 # --------------------------------------------------------------------------- #
@@ -753,7 +749,6 @@ def _render(u: Unit) -> tuple[str, bool]:
 class Result(NamedTuple):
     places: list[str]
     workplace: str  # "Onsite" | "Remote" | "Hybrid" | ""
-    review: bool  # True = something wasn't recognised; consider an OVERRIDES entry
 
 
 def _ovr_key(s: str) -> str:
@@ -801,10 +796,9 @@ def _clean_segment(seg: str) -> str:
 
 
 @cache  # the same raw strings repeat across thousands of jobs
-def _parse(raw_text: str) -> tuple[tuple[str, ...], bool]:
-    """-> (places, needs review). Ignores the title."""
+def _parse(raw_text: str) -> tuple[str, ...]:
+    """-> places. Ignores the title."""
     out: list[str] = []
-    review = False
 
     def add(text: str) -> None:
         if text and text not in out:
@@ -830,20 +824,11 @@ def _parse(raw_text: str) -> tuple[tuple[str, ...], bool]:
                 add(MULTIPLE)
             else:
                 for unit in _parse_segment(cleaned):
-                    text, needs_review = _render(unit)
-                    review = review or needs_review
-                    add(text)
+                    add(_render(unit))
 
     if US in out and any(o.endswith(US) and o != US for o in out):
         out.remove(US)  # a bare "United States" is redundant next to real places
-    if (
-        not out
-        and raw_text.strip()
-        and not workplace(raw_text)
-        and raw_text.strip().lower() not in JUNK
-    ):
-        review = True  # something was there but nothing came out of it
-    return tuple(out), review
+    return tuple(out)
 
 
 # Time zones named in a title: "Analyst (Mountain Time)", "Analyst (ET)", "(Remote - PT)".
@@ -904,13 +889,13 @@ def normalize_locations(raw: str | Iterable[str], title: str = "") -> Result:
     keeps its country). When the title names a time zone, a place that is only the
     country gets it added: "United States MT"."""
     raw_text = raw if isinstance(raw, str) else "; ".join(str(x) for x in raw if x)
-    found, review = _parse(raw_text)
+    found = _parse(raw_text)
     mode = workplace(raw_text, title)
     if mode == "Remote" and not (found and all(is_non_us(p) for p in found)):
         found = (US,)  # a remote job abroad keeps its country
     if zone := timezones(title):
         found = tuple(f"{US} {zone}" if p == US else p for p in found)
-    return Result(list(found), mode, review)
+    return Result(list(found), mode)
 
 
 def is_country_wide_us(place: str) -> bool:

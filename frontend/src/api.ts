@@ -25,6 +25,7 @@ export type Status = {
 export type Settings = {
   days_shown: number; // show jobs this many days old and newer
   page_size: number; // jobs per page
+  show_unused_filters: boolean; // list filters for companies not in Orgs
   max_days: number;
   max_page_size: number;
 };
@@ -34,6 +35,7 @@ export type FilterRow = { applies_to: string; type: string; keyword: string };
 export type FiltersResponse = {
   rows: FilterRow[];
   companies: string[];
+  unused: string[]; // companies with filters that aren't in Orgs
   kept?: number; // only after an edit: how many jobs pass the filters now
 };
 

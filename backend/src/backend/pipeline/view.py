@@ -58,9 +58,10 @@ def _rules(rows: Iterable[tuple[str, str, str]]) -> Rules:
 def load_filters() -> Filters:
     rows = database.load_filters()
     everyone = [r for r in rows if not r[0]]
-    names = {r[0] for r in rows if r[0]}
+    # by normalized name, so "Acme" and "acme" filters both count
+    names = {_norm(r[0]) for r in rows if r[0]}
     by_org = {
-        _norm(name): _rules([*everyone, *(r for r in rows if r[0] == name)])
+        name: _rules([*everyone, *(r for r in rows if _norm(r[0]) == name)])
         for name in names
     }
     return Filters(_rules(everyone), by_org)
@@ -161,26 +162,30 @@ def _raw_age_days(job: RawJob) -> int:
 
 def filter_rows(org_names: Iterable[str]) -> dict[str, object]:
     """The filters as flat rows for the Filters table: every company first, then
-    each org alphabetically. `companies` is every name "Applies to" can take."""
+    each org alphabetically. `companies` is every name "Applies to" can take, and
+    `unused` is the ones not in orgs, so their filters do nothing."""
+    org_names = list(org_names)
     rows = database.load_filters()
-    names = {_norm(n): n for n in [*org_names, *(r[0] for r in rows if r[0])]}
+    # one line per company; the spelling in orgs wins
+    names = {_norm(n): n for n in [*(r[0] for r in rows if r[0]), *org_names]}
     order = sorted(names.values(), key=str.casefold)
     table = [
         {"applies_to": who or ALL, "type": kind, "keyword": word}
         for who in ["", *order]
         for kind in KINDS
         for word in sorted(
-            (r[2] for r in rows if r[0] == who and r[1] == kind),
+            (r[2] for r in rows if _norm(r[0]) == _norm(who) and r[1] == kind),
             key=lambda w: (w.strip().casefold(), w),
         )
     ]
-    return {"rows": table, "companies": order}
+    known = {_norm(n) for n in org_names}
+    unused = [n for n in order if _norm(n) not in known]
+    return {"rows": table, "companies": order, "unused": unused}
 
 
-def edit_filter(
-    action: str, applies_to: str, kind: str, keyword: str, org_names: Iterable[str]
-) -> None:
-    """Add or delete one filter. Raises FilterError if the edit makes no sense."""
+def edit_filter(action: str, applies_to: str, kind: str, keyword: str) -> None:
+    """Add or delete one filter. Raises FilterError if the edit makes no sense.
+    `applies_to` needn't be in orgs: a filter can outlive its company."""
     if kind not in KINDS:
         raise FilterError(f"Unknown type {kind!r}")
     if action not in {"add", "delete"}:
@@ -188,12 +193,7 @@ def edit_filter(
     if not keyword.strip():  # (not stripped: " Speaking" is a real filter)
         raise FilterError("Keyword is empty")
 
-    who = ""
-    if _norm(applies_to) not in {_norm(ALL), "global"}:
-        known = {_norm(n): n for n in org_names}
-        who = known.get(_norm(applies_to), "")
-        if not who:
-            raise FilterError(f"Unknown company {applies_to!r}")
+    who = "" if _norm(applies_to) in {_norm(ALL), "global"} else applies_to
 
     if action == "add":
         if not database.add_filter(who, kind, keyword):

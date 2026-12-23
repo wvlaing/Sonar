@@ -151,9 +151,6 @@ def remove(names: list[str]) -> None:
         return
     for match in matches:
         database.delete_org(match)
-        # an org that was already gone from the table can still have jobs left
-        database.delete_raw_for(match)
-        database.delete_clean_for(match)
         print(f"Deleted {match}.")
 
 

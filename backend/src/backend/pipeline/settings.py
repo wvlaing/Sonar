@@ -9,7 +9,7 @@ class SettingsError(ValueError):
 
 
 def load() -> dict[str, int]:
-    """Both settings, falling back to the defaults for anything missing or unreadable."""
+    """The settings, falling back to the defaults for anything missing or unreadable."""
     saved = database.load_settings()
 
     def number(key: str, default: int) -> int:
@@ -21,6 +21,7 @@ def load() -> dict[str, int]:
     return {
         "days_shown": number("days_shown", config.DEFAULT_SHOWN_DAYS),
         "page_size": number("page_size", config.DEFAULT_PAGE_SIZE),
+        "show_unused_filters": bool(number("show_unused_filters", 0)),
     }
 
 
@@ -28,7 +29,7 @@ def days_shown() -> int:
     return load()["days_shown"]
 
 
-def save(days_shown: int, page_size: int) -> dict[str, int]:
+def save(days_shown: int, page_size: int, show_unused_filters: bool) -> dict[str, int]:
     if not 1 <= days_shown <= config.MAX_AGE_KEPT_DAYS:
         raise SettingsError(
             f"Days must be from 1 to {config.MAX_AGE_KEPT_DAYS} "
@@ -36,5 +37,11 @@ def save(days_shown: int, page_size: int) -> dict[str, int]:
         )
     if not 1 <= page_size <= config.MAX_PAGE_SIZE:
         raise SettingsError(f"Jobs per page must be from 1 to {config.MAX_PAGE_SIZE}")
-    database.save_settings({"days_shown": str(days_shown), "page_size": str(page_size)})
+    database.save_settings(
+        {
+            "days_shown": str(days_shown),
+            "page_size": str(page_size),
+            "show_unused_filters": str(int(show_unused_filters)),
+        }
+    )
     return load()
