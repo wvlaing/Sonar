@@ -47,16 +47,22 @@ def prune_older_than(cutoff: datetime) -> int:
         return con.execute(query("raw/prune"), (cutoff,)).rowcount
 
 
-def save_raw(jobs: list[RawJob]) -> None:
-    """Insert new jobs and update ones we have (save.sql says what never changes)."""
+def save_raw(jobs: list[RawJob], org_name: str, began: datetime) -> None:
+    """Insert new jobs and update ones we have (save.sql says what never changes).
+    `began` is when this pull of the org started, kept for the next one."""
     seen = now()
-    rows = [
-        (j.ats, j.org_name, j.role_id, j.title, j.url, j.locations,
-         fill_posted(j.posted, seen), seen, j.workplace)
-        for j in jobs
-    ]  # fmt: skip
     with connect() as con:
+        row = con.execute(
+            "SELECT last_pulled FROM orgs WHERE name = ?", (org_name,)
+        ).fetchone()
+        checked = row[0] if row else None
+        rows = [
+            (j.ats, j.org_name, j.role_id, j.title, j.url, j.locations,
+             fill_posted(j.posted, seen, checked), seen, j.workplace)
+            for j in jobs
+        ]  # fmt: skip
         con.executemany(query("raw/save"), rows)
+        con.execute("UPDATE orgs SET last_pulled = ? WHERE name = ?", (began, org_name))
 
 
 def load_raw() -> list[RawJob]:

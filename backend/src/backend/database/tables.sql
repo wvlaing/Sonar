@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS orgs (
     uri               TEXT NOT NULL,
     enabled           BOOLEAN NOT NULL DEFAULT TRUE,
     pull_seconds      REAL,
-    default_workplace TEXT
+    default_workplace TEXT,
+    last_pulled       TIMESTAMP
 );
 
 -- what you don't want to see, edited on the page's Filters tab. `applies_to` is an

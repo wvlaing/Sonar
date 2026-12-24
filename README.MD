@@ -48,7 +48,6 @@ This is a deliberate trade-off for simplicity. It lets evergreen roles (high tur
 
 ### Soon
 
-- **Dates:** Improve handling for ATS platforms that don't provide a posted date. These jobs are currently treated as just posted. Instead, date them to the earliest time they could have been posted (such as the previous pull), so confirmed dates take priority over estimates.
 - **Filters UX:** The `filters` tab is a work in progress and needs a lot of attention, starting with replacing words with symbols.
 - **Workplace detection:** Improve consistency and coverage.
 - **Locations:** Simplify postings with several locations, keeping only desired ones.

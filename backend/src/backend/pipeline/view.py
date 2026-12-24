@@ -107,7 +107,7 @@ def load_view(include_hidden: bool = False) -> list[CleanJob]:
     # when we first saw them, then by the exact posted time. The ids at the end only
     # make the order the same on every load, so pages don't shuffle.
     kept.sort(
-        key=lambda j: (j.posted.date(), j.seen, j.posted, j.org_name, j.role_id),
+        key=lambda j: (j.posted, j.seen, j.org_name, j.role_id),
         reverse=True,
     )
     return kept

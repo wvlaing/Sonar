@@ -22,6 +22,7 @@ from backend import database
 from backend.adapters import ADAPTERS
 from backend.models import Org
 from backend.pipeline import clean
+from backend.utils.dates import now
 
 HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
 
@@ -47,13 +48,14 @@ async def _pull(
         name = org["name"]
         saved = known.get(name, set())
         start = time.monotonic()
+        began = now()
         try:
             adapter = ADAPTERS[org["ats"]](org)
             # A full pull tells the adapter we have nothing, so it never stops early.
             jobs = await adapter.fetch_jobs(client, set() if full else saved)
             jobs = list({j.role_id: j for j in jobs}.values())
             # saved org by org, so stopping halfway keeps what finished
-            await asyncio.to_thread(database.save_raw, jobs)
+            await asyncio.to_thread(database.save_raw, jobs, name, began)
         except Exception as e:  # one broken site must not sink the rest
             seconds[name] = round(time.monotonic() - start, 1)
             print(f"{name}: failed after {seconds[name]}s ({e!r})")

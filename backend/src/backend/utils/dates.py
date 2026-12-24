@@ -49,11 +49,18 @@ def parse_epoch_ms(ms: float | None) -> datetime | None:
     return datetime.fromtimestamp(ms / 1000, tz=UTC)
 
 
-def fill_posted(posted: date | datetime | None, seen: datetime) -> datetime:
-    """Whatever part the site didn't give comes from `seen`."""
+def fill_posted(
+    posted: date | datetime | None, seen: datetime, checked: datetime | None
+) -> datetime:
+    """Whatever the site didn't give becomes the earliest it could have been.
+    `checked` is when we last read the site, None if never."""
     if posted is None:
-        return seen
+        return checked or seen - timedelta(days=1)  # first read: rank it lower
     # check datetime first: it's a subclass of date
     if not isinstance(posted, datetime):
-        posted = datetime.combine(posted, seen.timetz())
+        earliest = checked or seen
+        if earliest.astimezone(EASTERN).date() == posted:
+            posted = earliest
+        else:
+            posted = datetime.combine(posted, datetime.min.time(), tzinfo=EASTERN)
     return min(posted, seen)  # a date in the future is their typo
