@@ -4,7 +4,8 @@ First, jobs older than MAX_AGE_KEPT_DAYS (config.py) are deleted from jobs_raw. 
 jobs_clean is rebuilt from what is left, so it loses them too.
 
 Then it tidies titles and locations and throws out what nobody here wants: outside the US,
-contract/temporary, part-time, language-specific, intern/new grad. Personal
+contract/temporary, part-time, language-specific, intern/new grad. Sales territories
+move from the title to the location (utils/regions.py). Personal
 preferences belong in the page's filters (later), not here.
 """
 
@@ -12,7 +13,7 @@ import re
 
 from backend import config, database
 from backend.models import CleanJob, RawJob
-from backend.utils import places
+from backend.utils import places, regions
 from backend.utils.dates import days_ago
 
 # why a job is thrown out (see `explain`)
@@ -151,6 +152,10 @@ def explain(
             return None, JUNK, f"title looks {why}"
 
     title, title_places = _tidy_title(job.title)
+    title, territories = regions.strip_title(title)
+    if territories:  # a note that sat before the territory is at the end now
+        title, more_places = _tidy_title(title)
+        title_places += more_places
     # a place named in the title ("Analyst (Seattle)") joins the job's locations
     found = places.normalize_locations(
         [*job.locations, *title_places], f"{job.title} {job.workplace}"
@@ -164,7 +169,12 @@ def explain(
     if _ABROAD_TITLE.search(job.title) and not confirmed_us:
         return None, NON_US, "title names an Indian city and no location says US"
 
-    return _build(job, title, in_us, found.workplace, org_declares), "", ""
+    cleaned = _build(job, title, in_us, found.workplace, org_declares)
+    # after _build, so naming a territory never changes the guessed workplace
+    cleaned.places = regions.apply(
+        cleaned.places, territories | regions.from_locations(job.locations)
+    )
+    return cleaned, "", ""
 
 
 def declaring_orgs(jobs: list[RawJob]) -> set[str]:
