@@ -125,7 +125,10 @@ export function treeGroups(
   let matches = 0;
   for (const g of [...everyone, ...companies]) {
     const isUnused = unused.has(g.name);
-    if (isUnused && !showUnused) continue;
+    // setting off: also hide companies with no filters, except while editing,
+    // so a first filter can still be added
+    const empty = g.id !== "all" && !g.count && !keepOrder;
+    if ((isUnused || empty) && !showUnused) continue;
     const sections = g.sections
       .map((sec) => ({
         sec,

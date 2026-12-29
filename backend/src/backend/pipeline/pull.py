@@ -75,6 +75,8 @@ async def _pull(
     async with httpx.AsyncClient(
         headers=HEADERS, timeout=30, follow_redirects=True
     ) as client:
+        if on_progress:
+            on_progress(0, len(ready))  # so the page has the total right away
         await asyncio.gather(*(one(client, o) for o in ready))
     database.save_pull_seconds(seconds)
     return PullResult(new, failed)

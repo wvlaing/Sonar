@@ -9,6 +9,7 @@ export type Job = {
   workplace: string | null;
   assumed: boolean; // workplace is "Omitted" or the company's default, shown in italics
   posted: string;
+  new: boolean; // first seen by the last refresh
 };
 
 export type Status = {

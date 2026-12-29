@@ -72,6 +72,7 @@ export function JobsTab({ jobsVersion, pageSize, visible, slots }: Props) {
   const [menu, setMenu] = useState<{ key: JobKey; top: number; left: number } | null>(null)
   const closeMenu = useCallback(() => setMenu(null), [])
   const [removed, setRemoved] = useState(0)
+  const [loadedRun, setLoadedRun] = useState(0) // the `finished` count the jobs were read at
 
   // (re)read the jobs on load, after a pull finishes, and after a filter edit
   useEffect(() => {
@@ -83,6 +84,7 @@ export function JobsTab({ jobsVersion, pageSize, visible, slots }: Props) {
         // same data as before: keep the old array so nothing below re-runs or resets
         setJobs((prev) => (JSON.stringify(prev) === JSON.stringify(rows) ? prev : rows))
         setLoaded(true)
+        setLoadedRun(finished)
         setLoadFailed(false)
       })
       .catch((err) => {
@@ -208,17 +210,20 @@ export function JobsTab({ jobsVersion, pageSize, visible, slots }: Props) {
   let statusText = ''
   if (lost) {
     statusText = 'Lost contact with the server'
-  } else if (running) {
-    statusText = status?.total
-      ? `Pulling jobs ${status.done} of ${status.total}`
-      : 'Pulling jobs...'
+  } else if (running || (loadedRun !== finished && !loadFailed)) {
+    // also covers the moment between a pull ending and the new jobs arriving
+    statusText = status?.total ? `Searching ${status.done}/${status.total}` : 'Searching...'
   } else if (loadFailed) {
     statusText = 'Could not load data'
   } else if (finished > 0 && status?.error) {
     statusText = 'Pull failed: ' + status.error
-  } else if (status && status.last_new !== null) {
-    statusText = `${fmt.format(status.last_new)} new`
-    if (status.last_failed) statusText += `, ${status.last_failed} no response`
+  } else if (loaded) {
+    // every job that passes, across all pages
+    statusText = `${fmt.format(jobs.length)} Total`
+    if (finished > 0) {
+      statusText = `${fmt.format(jobs.filter((j) => j.new).length)} New / ${statusText}`
+      if (status?.last_failed) statusText += `, ${status.last_failed} no response`
+    }
   }
 
   return (

@@ -114,7 +114,7 @@ export function SettingsButton({ settings, onSaved }: Props) {
               Show unused filters
             </label>
             <span className="settings-hint">
-              Filters for companies not in Orgs, shown in italics.
+              Companies with no filters, and filters for companies not in Orgs (in italics).
             </span>
           </div>
 

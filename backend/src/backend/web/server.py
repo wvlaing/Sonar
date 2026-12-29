@@ -30,7 +30,7 @@ from backend.pipeline.view import (
     tally_by_org,
 )
 from backend.utils import places
-from backend.utils.dates import EASTERN
+from backend.utils.dates import EASTERN, now
 
 HAS_PAGE = (FRONTEND_DIST / "index.html").is_file()  # is the React app built?
 
@@ -108,6 +108,8 @@ class Refresh:
 
 
 refresh_state = Refresh()
+# jobs first seen since this time are the last refresh's new ones (None = no refresh yet)
+new_since: datetime | None = None
 _lock = threading.Lock()
 
 
@@ -190,8 +192,10 @@ def start_pull(full: bool = False) -> None:
 
 
 def _run_pull(full: bool) -> None:
+    global new_since
     error = None
     result = None
+    began = now()
     try:
         # the refresh button skips companies switched off; a full pull reads them all
         result = pull.run(full, _progress, only_enabled=not full)
@@ -199,6 +203,8 @@ def _run_pull(full: bool) -> None:
         traceback.print_exc()
         error = f"{type(e).__name__}: {e}"
     with _lock:
+        if result:
+            new_since = began
         refresh_state.running = False
         refresh_state.error = error
         refresh_state.last_new = result.new if result else None
@@ -259,7 +265,13 @@ def jobs():
         for o in database.load_orgs()
         if o["default_workplace"]
     }
-    return [job_row(j, defaults.get(j.org_name, "")) for j in load_view()]
+    return [
+        {
+            **job_row(j, defaults.get(j.org_name, "")),
+            "new": new_since is not None and j.seen >= new_since,
+        }
+        for j in load_view()
+    ]
 
 
 @app.get("/api/filters")
