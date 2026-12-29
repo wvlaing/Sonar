@@ -57,6 +57,12 @@ def rename_org(old: str, new: str) -> bool:
     return _run_each("orgs/rename", {"old": old, "new": new})
 
 
+def set_uri(name: str, uri: str) -> bool:
+    """Change where an org's jobs are read from, and clear its saved jobs. False if
+    there is no such org."""
+    return _run_each("orgs/set_uri", {"name": name, "uri": uri})
+
+
 def pull_seconds() -> dict[str, float]:
     """{org name: how long its last pull took}"""
     with connect() as con:

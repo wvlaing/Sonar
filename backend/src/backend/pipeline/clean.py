@@ -40,7 +40,10 @@ _ABROAD_TITLE = re.compile(
 )
 
 # --- title tidying -----------------------------------------------------------
-_MODE = r"(?:fully[\s-]+)?(?:remote|hybrid|on-?site|in[\s-]?office|work[\s-]from[\s-]home|wfh)"
+_MODE = (
+    r"(?:fully[\s-]+)?(?:remote|hybrid|on-?site|in[\s-]?office|work[\s-]from[\s-]home|wfh"
+    rf"|{places.VIRTUAL})"
+)
 _MODE_RE = re.compile(rf"\b{_MODE}\b", re.I)
 # words that may sit next to a work mode without meaning anything
 _FILLER = re.compile(
@@ -50,6 +53,11 @@ _FILLER = re.compile(
 )
 _BRACKETS = re.compile(r"\s*[(\[]([^()\[\]]*)[)\]]")
 _SEPARATOR = re.compile(r"(\s+[-\u2013\u2014|]\s+|\s*\|\s*|\s*,\s+)")
+
+
+# a work mode left on the end with no real separator: "Rep Remote", "Rep - Remote/Virtual"
+_END_WORD = rf"(?:fully remote|remote|hybrid|on-?site|{places.VIRTUAL})"
+_END_MODE = rf"\s+-?\s*\b{_END_WORD}(?:\s*/\s*{_END_WORD})*$"
 
 
 _NOTE_SPLIT = re.compile(r"\s+[-\u2013\u2014]\s+|[/;&|\u2013\u2014]")
@@ -127,7 +135,7 @@ def _tidy_title(title: str) -> tuple[str, list[str]]:
         del parts[:2]
     text = "".join(parts)
     text = re.sub(
-        rf"^{_MODE}\s*:\s*|\s+-?\s*\b(?:fully remote|remote|hybrid|on-?site)$",
+        rf"^{_MODE}\s*:\s*|{_END_MODE}",
         "",
         text,
         flags=re.I,

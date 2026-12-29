@@ -53,6 +53,8 @@ export type Company = {
   enabled: boolean; // false = hidden from Home
   default_workplace: string; // "Remote" / "Onsite" / "Hybrid" for jobs that don't say, "" = none
   seconds: number | null; // how long its last pull took, null = not timed yet
+  filters: string; // Workday search filters as a query string, "" = none
+  workday_url: string; // the company's Workday search page, "" = not Workday
 };
 
 export type CompaniesResponse = {

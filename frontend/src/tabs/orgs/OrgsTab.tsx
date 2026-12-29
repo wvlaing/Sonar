@@ -35,6 +35,12 @@ function duration(seconds: number | null) {
 // what a company's default workplace can be; '' = none, so its jobs stay "Omitted"
 const WORKPLACES = ['Remote', 'Onsite', 'Hybrid']
 
+// the kinds of site that have options behind "Advanced"
+const HAS_ADVANCED = new Set(['workday'])
+
+// what the pencil's window is showing, kept apart until its Save is pressed
+type Draft = { company: string; name: string; workplace: string; filters: string }
+
 type Props = {
   visible: boolean
   onChanged: () => void // the jobs on the Jobs tab changed
@@ -59,10 +65,15 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   const [renames, setRenames] = useState<Record<string, string>>({})
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set())
   const [defaults, setDefaults] = useState<Record<string, string>>({})
+  const [filters, setFilters] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  // the company whose pencil was clicked, shown in the pop-out window
-  const [editRow, setEditRow] = useState<string | null>(null)
+  // the pop-out window: `opened` is what it started with, `draft` what it shows now
+  const [opened, setOpened] = useState<Draft | null>(null)
+  const [draft, setDraft] = useState<Draft | null>(null)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
+  // whether the mouse went down on the dimmed area, not inside the window
+  const pressedOutside = useRef(false)
 
   const fail = (err: unknown) =>
     setResult({ text: err instanceof Error ? err.message : String(err), failed: true })
@@ -92,6 +103,7 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     setRenames({})
     setRemoved(new Set())
     setDefaults({})
+    setFilters({})
     setResult({ text: '', failed: false })
     setEditing(true)
   }
@@ -102,6 +114,7 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     setRenames({})
     setRemoved(new Set())
     setDefaults({})
+    setFilters({})
   }
 
   function closeAdd() {
@@ -149,8 +162,27 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   }
 
   function openRow(company: string) {
-    setEditRow(company)
+    const c = data?.companies.find((x) => x.name === company)
+    if (!c) return
+    const start = {
+      company,
+      name: renames[company] ?? company,
+      workplace: defaults[company] ?? c.default_workplace,
+      filters: filters[company] ?? c.filters,
+    }
+    setOpened(start)
+    setDraft(start)
+    setAdvancedOpen(false)
     dialog.current?.showModal()
+  }
+
+  // move the window's values into the edits waiting for the Save button up top
+  function keepDraft() {
+    if (!draft) return
+    const { company } = draft
+    setRenames((r) => ({ ...r, [company]: draft.name }))
+    setDefaults((d) => ({ ...d, [company]: draft.workplace }))
+    setFilters((f) => ({ ...f, [company]: draft.filters }))
   }
 
   function deleteRow(company: string) {
@@ -164,7 +196,21 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
   const changedDefaults = (data?.companies ?? []).filter(
     (c) => !removed.has(c.name) && (defaults[c.name] ?? c.default_workplace) !== c.default_workplace,
   )
-  const dirty = removed.size > 0 || changedNames.length > 0 || changedDefaults.length > 0
+  const changedFilters = (data?.companies ?? []).filter(
+    (c) => !removed.has(c.name) && (filters[c.name] ?? c.filters).trim() !== c.filters,
+  )
+  const dirty =
+    removed.size > 0 ||
+    changedNames.length > 0 ||
+    changedDefaults.length > 0 ||
+    changedFilters.length > 0
+  const draftChanged =
+    draft !== null &&
+    opened !== null &&
+    (draft.name !== opened.name ||
+      draft.workplace !== opened.workplace ||
+      draft.filters !== opened.filters)
+  const draftOrg = data?.companies.find((c) => c.name === draft?.company)
 
   async function save() {
     if (saving) return
@@ -182,7 +228,17 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
     ) {
       return
     }
+    if (
+      changedFilters.length &&
+      !window.confirm(
+        `Change the filters for ${changedFilters.map((c) => c.name).join(', ')}? ` +
+          'Their saved jobs are cleared until the next refresh.',
+      )
+    ) {
+      return
+    }
     setSaving(true)
+    const messages: string[] = []
     let last: CompaniesResponse | null = null
     let done = 0
     try {
@@ -197,12 +253,23 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
         })
         done++
       }
+      // before the renames, which would change the names these go by
+      for (const c of changedFilters) {
+        const res = await postJSON<CompaniesResponse & { message: string }>(
+          '/api/companies/filters',
+          { name: c.name, filters: filters[c.name] },
+        )
+        last = res
+        messages.push(res.message)
+        done++
+      }
       for (const [name, new_name] of changedNames) {
         last = await postJSON<CompaniesResponse>('/api/companies/rename', { name, new_name })
         done++
       }
       if (last) setData(last)
       discard()
+      if (messages.length) setResult({ text: messages.join(' '), failed: false })
     } catch (err) {
       fail(err)
       // show what the server has now and keep the rest of the edits; Save then only
@@ -367,7 +434,6 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
                 <td title={c.name}>
                   {editing ? (
                     <div className="cell-flex">
-                      <span className="ell">{shown}</span>
                       <button
                         type="button"
                         className="pencil"
@@ -387,10 +453,10 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
                           <path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z" />
                         </svg>
                       </button>
+                      <span className="ell">{shown}</span>
                     </div>
                   ) : (
                     <div className="cell-flex">
-                      <span className="ell">{c.name}</span>
                       <input
                         type="checkbox"
                         role="switch"
@@ -399,6 +465,7 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
                         checked={c.enabled}
                         onChange={(e) => setEnabled(c.name, e.target.checked)}
                       />
+                      <span className="ell">{c.name}</span>
                     </div>
                   )}
                 </td>
@@ -425,57 +492,97 @@ export function OrgsTab({ visible, onChanged, slots }: Props) {
         )}
       </ResizableTable>
 
-      {/* the pencil's window; clicking the dimmed area outside it closes it. Changes
-          go straight into the staged edits, so the window only has to close. */}
+      {/* the pencil's window. Save keeps the changes for the Save button up top;
+          Cancel, Escape and clicking outside leave things as they were. A drag that
+          starts inside (selecting text) doesn't count as clicking outside. */}
       <dialog
         ref={dialog}
         className="org-dialog"
         aria-labelledby="org-dialog-title"
-        onClose={() => setEditRow(null)}
-        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+        onClose={() => setDraft(null)}
+        onPointerDown={(e) => {
+          pressedOutside.current = e.target === dialog.current
+        }}
+        onClick={(e) => {
+          if (pressedOutside.current && e.target === dialog.current) dialog.current.close()
+        }}
       >
-        {editRow && (
+        {draft && (
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault()
+              if (draftChanged) keepDraft()
               dialog.current?.close()
             }}
           >
-            <h2 id="org-dialog-title">Edit {editRow}</h2>
+            <h2 id="org-dialog-title">Edit {draft.company}</h2>
             <label className="org-field">
               Name
               <input
                 autoComplete="off"
-                value={renames[editRow] ?? editRow}
-                onChange={(e) => setRenames((r) => ({ ...r, [editRow]: e.target.value }))}
+                value={draft.name}
+                onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               />
             </label>
             <label className="org-field">
-              Default workplace
+              <span>
+                Default Workplace <small>(When Not Specified)</small>
+              </span>
               <select
-                value={
-                  defaults[editRow] ??
-                  data?.companies.find((c) => c.name === editRow)?.default_workplace ??
-                  ''
-                }
-                onChange={(e) => setDefaults((d) => ({ ...d, [editRow]: e.target.value }))}
+                value={draft.workplace}
+                onChange={(e) => setDraft({ ...draft, workplace: e.target.value })}
               >
                 <option value="">None</option>
                 {WORKPLACES.map((w) => (
                   <option key={w}>{w}</option>
                 ))}
               </select>
-              <span className="org-hint">
-                Shown in italics for this company's jobs that don't say. With none, they
-                stay Omitted.
-              </span>
             </label>
+            {advancedOpen && (
+              <div className="org-field" id="org-advanced">
+                <label htmlFor="org-filters">Workday Filters</label>
+                <textarea
+                  id="org-filters"
+                  rows={3}
+                  autoFocus
+                  spellCheck={false}
+                  placeholder="Paste new workday URL with desired filters"
+                  value={draft.filters}
+                  onChange={(e) => setDraft({ ...draft, filters: e.target.value })}
+                />
+                {draftOrg?.workday_url && (
+                  <a
+                    className="org-link"
+                    href={draftOrg.workday_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Click here to setup workday filters
+                  </a>
+                )}
+              </div>
+            )}
             <div className="org-actions">
-              <button type="button" className="btn danger" onClick={() => deleteRow(editRow)}>
-                Delete company
+              <button
+                type="button"
+                className="btn danger"
+                onClick={() => deleteRow(draft.company)}
+              >
+                Remove
               </button>
-              <button type="submit" className="btn primary">
-                Done
+              {HAS_ADVANCED.has(draftOrg?.ats ?? '') && (
+                <button
+                  type="button"
+                  className={'btn' + (advancedOpen ? ' on' : '')}
+                  aria-expanded={advancedOpen}
+                  aria-controls="org-advanced"
+                  onClick={() => setAdvancedOpen((open) => !open)}
+                >
+                  Advanced
+                </button>
+              )}
+              <button type="submit" className={'btn' + (draftChanged ? ' primary' : '')}>
+                {draftChanged ? 'Save' : 'Cancel'}
               </button>
             </div>
           </form>

@@ -26,6 +26,7 @@ from backend.database.orgs._orgs import (
     save_pull_seconds,
     set_default_workplace,
     set_enabled,
+    set_uri,
 )
 from backend.database.raw._jobs import (
     count_raw,
@@ -70,5 +71,6 @@ __all__ = [
     "save_settings",
     "set_default_workplace",
     "set_enabled",
+    "set_uri",
     "setup",
 ]

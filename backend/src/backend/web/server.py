@@ -18,9 +18,10 @@ from starlette.types import Scope
 
 from backend import config, database
 from backend.adapters import FOLDERS
+from backend.adapters.workday import endpoints
 from backend.config import FRONTEND_DIST
 from backend.models import CleanJob
-from backend.pipeline import add, clean, pull, settings
+from backend.pipeline import add, advanced, clean, pull, settings
 from backend.pipeline.view import (
     FilterError,
     Tally,
@@ -57,6 +58,13 @@ class CompanyDefaultWorkplace(BaseModel):
 
     name: str
     workplace: str  # "Remote", "Onsite", "Hybrid", or "" for none
+
+
+class CompanyFilters(BaseModel):
+    """The body of POST /api/companies/filters."""
+
+    name: str
+    filters: str  # a query string or Workday address, "" for none
 
 
 class CompanyRename(BaseModel):
@@ -142,6 +150,14 @@ def filters_view() -> dict[str, Any]:
     return view
 
 
+def workday_page(uri: str) -> str:
+    """The board's own search page on myworkdayjobs.com, "" if the link has none."""
+    try:
+        return endpoints(uri)[1]
+    except ValueError:
+        return ""
+
+
 def companies_view() -> dict[str, Any]:
     """The Orgs table: one row per company, with where its jobs went. Switched-off
     companies are counted too."""
@@ -166,6 +182,9 @@ def companies_view() -> dict[str, Any]:
                 "enabled": o["enabled"],
                 "default_workplace": o["default_workplace"],
                 "seconds": seconds.get(o["name"]),
+                # your own Workday search filters, "" = the whole board
+                "filters": urlparse(o["uri"]).query if o["ats"] == "workday" else "",
+                "workday_url": workday_page(o["uri"]) if o["ats"] == "workday" else "",
             }
         )
     return {"max_age_days": settings.days_shown(), "companies": rows}
@@ -315,6 +334,15 @@ def set_default_workplace(edit: CompanyDefaultWorkplace):
     if not database.set_default_workplace(edit.name, edit.workplace):
         raise FilterError(f"Unknown company {edit.name!r}")
     return companies_view()
+
+
+@app.post("/api/companies/filters")
+def set_company_filters(edit: CompanyFilters):
+    # a running pull could put back the jobs this clears
+    if refresh_state.running:
+        raise FilterError("Wait for the refresh to finish, then save again")
+    message = advanced.set_workday_filters(edit.name, edit.filters)
+    return {"message": message, **companies_view()}
 
 
 @app.post("/api/companies/rename")

@@ -57,7 +57,7 @@ _PHRASE = rf"{_PREFIX}{_ONE}{_MORE}{_TAIL}"
 _WORD_RE = re.compile(_DIR, re.I)
 _PHRASE_RE = re.compile(_PHRASE, re.I)
 _FILLER_RE = re.compile(
-    r"\b(?:remote(?:ly)?|hybrid|on-?site|US|U\.S\.|AMER|Americas|United States|only|or|and)\b"
+    r"\b(?:remote(?:ly)?|virtual(?:ly)?|hybrid|on-?site|US|U\.S\.|AMER|Americas|United States|only|or|and)\b"
     r"|[\s,/&|:.\-\u2013\u2014]",
     re.I,
 )

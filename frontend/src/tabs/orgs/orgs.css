@@ -70,14 +70,13 @@ button.btn.icon-btn:not(.primary):hover:not(:disabled) {
   max-height: calc(100vh - 14.5rem);
 }
 
-/* On/off switch at the right of a company name */
+/* On/off switch at the left of a company name */
 .switch {
   appearance: none;
   position: relative;
   flex: none;
   width: 1.9rem;
   height: 1.1rem;
-  margin: 0 0 0 auto;
   background: var(--muted);
   border-radius: 1rem;
   cursor: pointer;
@@ -103,11 +102,14 @@ button.btn.icon-btn:not(.primary):hover:not(:disabled) {
   transform: translateX(0.8rem);
 }
 
-/* The little pencil at the right of a company name while editing */
+/* The little pencil at the left of a company name while editing. As wide as the
+   switch, so names don't move. */
 .pencil {
   display: inline-flex;
   flex: none;
-  padding: 0.15rem 0.3rem;
+  justify-content: center;
+  width: 1.9rem;
+  padding: 0.15rem 0;
   color: var(--muted);
   background: none;
   border: 0;
@@ -128,12 +130,17 @@ button.btn.icon-btn:not(.primary):hover:not(:disabled) {
 /* The pencil's pop-out window */
 .org-dialog {
   margin: auto;
-  padding: var(--space-4);
-  min-width: 24rem;
+  padding: 0;
+  width: 26rem;
+  max-width: calc(100vw - 2rem);
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+.org-dialog form {
+  padding: var(--space-4);
 }
 
 .org-dialog::backdrop {
@@ -153,7 +160,8 @@ button.btn.icon-btn:not(.primary):hover:not(:disabled) {
 }
 
 .org-field input,
-.org-field select {
+.org-field select,
+.org-field textarea {
   padding: 0.25rem 0.5rem;
   font: inherit;
   color: var(--text);
@@ -162,8 +170,12 @@ button.btn.icon-btn:not(.primary):hover:not(:disabled) {
   border-radius: 4px;
 }
 
-.org-hint {
-  color: var(--muted);
+.org-field textarea {
+  resize: vertical;
+}
+
+.org-link {
+  align-self: flex-start;
   font-size: 0.85rem;
 }
 

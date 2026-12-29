@@ -407,11 +407,19 @@ _GENERIC = re.compile(
     r"\d+\s+locations?|multiple\s+(?:cities|locations)|locations?\s+negotiable", re.I
 )
 
+# "Virtual" means remote ("MASSACHUSETTS - VIRTUAL - MA01", "Remote/Virtual"), except
+# where it names a technology or a kind of work ("Virtual Reality Engineer")
+VIRTUAL = (
+    r"virtual(?:ly)?\b(?![\s-]+(?:reality|machines?|desktop|assistant|private|network"
+    r"|events?|production|twins?|world)\b)(?!\s*(?:/|&|and)\s*augmented\b)"
+)
+
 # Work-mode words (matched anywhere, in location or title)
 MODE_PATTERNS = {
     "Remote": r"\bremote(?:ly)?\b(?!\s+(?:sensing|monitoring|control|access|desktop|server|diagnostics))"
     r"|\bwork(?:ing)?[\s-]*from[\s-]*(?:home|anywhere)\b|\bwfh\b|\btele[\s-]?(?:work|commut\w*)\b"
-    r"|\bhome[\s-]?based\b|\banywhere\b",
+    r"|\bhome[\s-]?based\b|\banywhere\b"
+    rf"|\b{VIRTUAL}",
     "Hybrid": r"\bhybrid\b",
     "Onsite": r"\bon[\s-]?site\b|\bin[\s-]?office\b|\bin[\s-]?person\b|\boffice[\s-]?based\b",
 }
@@ -847,6 +855,7 @@ _ZONE_FILLER = {
     "zone",
     "timezone",
     "remote",
+    "virtual",
     "us",
     "usa",
     "or",
