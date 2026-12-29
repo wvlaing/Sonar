@@ -25,6 +25,7 @@ from backend.pipeline.view import (
     FilterError,
     Tally,
     edit_filter,
+    excluded_count,
     filter_rows,
     load_view,
     tally_by_org,
@@ -134,11 +135,10 @@ def job_row(job: CleanJob, default_workplace: str = "") -> dict[str, str | bool 
     }
 
 
-def filters_view(kept: int | None = None) -> dict[str, Any]:
-    """The Filters table. `kept` is only sent after an edit."""
+def filters_view() -> dict[str, Any]:
+    """The Filters table, plus how many jobs the filters are keeping out."""
     view = filter_rows(o["name"] for o in database.load_orgs())
-    if kept is not None:
-        view["kept"] = kept
+    view["excluded"] = excluded_count()
     return view
 
 
@@ -282,7 +282,7 @@ def get_filters():
 @app.post("/api/filters")
 def post_filters(edit: FilterEdit):
     edit_filter(edit.action, edit.applies_to, edit.type, edit.keyword)
-    return filters_view(len(load_view()))
+    return filters_view()
 
 
 @app.get("/api/settings")

@@ -37,7 +37,7 @@ export type FiltersResponse = {
   rows: FilterRow[];
   companies: string[];
   unused: string[]; // companies with filters that aren't in Orgs
-  kept?: number; // only after an edit: how many jobs pass the filters now
+  excluded: number; // jobs the filters are keeping off the Jobs tab
 };
 
 // Every saved job lands in exactly one of too_old, non_us, filtered or eligible,

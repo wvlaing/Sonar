@@ -1,6 +1,10 @@
 """Everything that talks to the database. Use it as `from backend import database as db`."""
 
-from backend.database.clean._jobs import delete_clean_for, load_clean, replace_clean
+from backend.database.clean._jobs import (
+    delete_clean_for,
+    load_clean_for,
+    replace_clean,
+)
 from backend.database.connection import (
     Result,
     connect,
@@ -26,8 +30,10 @@ from backend.database.orgs._orgs import (
 from backend.database.raw._jobs import (
     count_raw,
     delete_raw_for,
+    job_versions,
     known_ids,
     load_raw,
+    load_raw_for,
     prune_older_than,
     raw_counts,
     save_raw,
@@ -44,11 +50,13 @@ __all__ = [
     "delete_org",
     "delete_raw_for",
     "export_orgs",
+    "job_versions",
     "known_ids",
-    "load_clean",
+    "load_clean_for",
     "load_filters",
     "load_orgs",
     "load_raw",
+    "load_raw_for",
     "load_settings",
     "prune_older_than",
     "pull_seconds",

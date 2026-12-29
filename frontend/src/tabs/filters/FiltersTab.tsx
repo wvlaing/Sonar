@@ -28,15 +28,19 @@ const COLUMNS: FilterCol[] = [
 type Props = {
   visible: boolean
   showUnused: boolean // the gear's setting
+  jobsVersion: number // bumped by edits that change which jobs pass
   onChanged: () => void // an edit changed which jobs pass the filters
   slots: HeaderSlots // spots in the page header that this tab draws into
 }
 
-export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
+export function FiltersTab({ visible, showUnused, jobsVersion, onChanged, slots }: Props) {
   // null until the first read; read again each time the tab is shown, so edits to
   // filters.json show
-  const { data, setData, loadFailed } = useLoadWhenShown<FiltersResponse>('/api/filters', visible)
-  const [message, setMessage] = useState('') // what the last save did, shown in the header
+  const { data, setData, loadFailed } = useLoadWhenShown<FiltersResponse>(
+    '/api/filters',
+    visible,
+    jobsVersion,
+  )
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'applies_to', dir: 1 })
@@ -86,7 +90,6 @@ export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
   function sortBy(key: SortKey) {
     // names: A to Z first; filter counts: most to least first. Click again to reverse.
     setSort((s) => (s.key === key ? { key, dir: s.dir === 1 ? -1 : 1 } : { key, dir: key === 'keyword' ? -1 : 1 }))
-    setMessage('')
   }
 
   function startEditing() {
@@ -94,7 +97,6 @@ export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
     const rows = [...data.rows].sort((x, y) => byText(x.keyword.trim(), y.keyword.trim()))
     setDraft(rows.map((r) => ({ ...r, id: nextId.current++, match: r.keyword })))
     setPending({})
-    setMessage('')
     setError('')
     setEditing(true)
   }
@@ -146,10 +148,6 @@ export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
       setEditing(false)
       setDraft([])
       setPending({})
-      setMessage(
-        `Saved ${done} change${done === 1 ? '' : 's'}. ` +
-          `${fmt.format(last?.kept ?? 0)} roles now pass the filters.`,
-      )
       onChanged()
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -170,13 +168,15 @@ export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
 
   // hidden filters aren't counted
   const total = showUnused ? shownRows.length : shownRows.filter((r) => !unused.has(r.applies_to)).length
-  const countText = searching
-    ? `${fmt.format(tree.matches)} of ${fmt.format(total)} filters`
-    : `${fmt.format(total)} filters`
+  const filterCount = searching
+    ? `${fmt.format(tree.matches)} of ${fmt.format(total)}`
+    : fmt.format(total)
+  const countText = data ? `${fmt.format(data.excluded)} Jobs Excluded / ${filterCount} Filters` : ''
   const statusText = loadFailed
     ? 'Could not load filters'
-    : message ||
-      (editing ? 'Editing: click a phrase to change it, ✕ removes it, add new ones under a company' : '')
+    : editing
+      ? 'Editing: click box to add or edit & ✕ to remove'
+      : ''
 
   const fold = (open: boolean, text: string) => (
     <button type="button" className="fold" aria-expanded={open}>
@@ -282,7 +282,6 @@ export function FiltersTab({ visible, showUnused, onChanged, slots }: Props) {
           value={search}
           onChange={(e) => {
             setSearch(e.target.value)
-            setMessage('')
           }}
         />
       </HeaderPortal>

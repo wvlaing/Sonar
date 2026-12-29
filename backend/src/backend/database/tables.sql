@@ -74,3 +74,47 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+-- how many times each company's jobs have changed, so view.py knows which companies
+-- to work out again. The triggers keep it right however the change is made, including
+-- another process (`sonar refresh`, `sonar sql`).
+CREATE TABLE IF NOT EXISTS job_versions (
+    org_name TEXT PRIMARY KEY,
+    version  INTEGER NOT NULL
+);
+-- a database made before this table already has jobs
+INSERT OR IGNORE INTO job_versions SELECT DISTINCT org_name, 0 FROM jobs_raw;
+
+CREATE TRIGGER IF NOT EXISTS raw_insert AFTER INSERT ON jobs_raw BEGIN
+    INSERT INTO job_versions VALUES (NEW.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+END;
+
+CREATE TRIGGER IF NOT EXISTS raw_update AFTER UPDATE ON jobs_raw BEGIN
+    INSERT INTO job_versions VALUES (OLD.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+    INSERT INTO job_versions VALUES (NEW.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+END;
+
+CREATE TRIGGER IF NOT EXISTS raw_delete AFTER DELETE ON jobs_raw BEGIN
+    INSERT INTO job_versions VALUES (OLD.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+END;
+
+CREATE TRIGGER IF NOT EXISTS clean_insert AFTER INSERT ON jobs_clean BEGIN
+    INSERT INTO job_versions VALUES (NEW.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+END;
+
+CREATE TRIGGER IF NOT EXISTS clean_update AFTER UPDATE ON jobs_clean BEGIN
+    INSERT INTO job_versions VALUES (OLD.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+    INSERT INTO job_versions VALUES (NEW.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+END;
+
+CREATE TRIGGER IF NOT EXISTS clean_delete AFTER DELETE ON jobs_clean BEGIN
+    INSERT INTO job_versions VALUES (OLD.org_name, 1)
+    ON CONFLICT (org_name) DO UPDATE SET version = version + 1;
+END;

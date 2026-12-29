@@ -16,9 +16,9 @@ def replace_clean(jobs: list[CleanJob]) -> None:
         con.executemany(query("clean/insert"), rows)
 
 
-def load_clean() -> list[CleanJob]:
+def load_clean_for(org_name: str) -> list[CleanJob]:
     with connect() as con:
-        rows = con.execute(query("clean/load")).fetchall()
+        rows = con.execute(query("clean/load_org"), (org_name,)).fetchall()
     return [CleanJob(*row) for row in rows]
 
 

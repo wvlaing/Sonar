@@ -69,3 +69,15 @@ def load_raw() -> list[RawJob]:
     with connect() as con:
         rows = con.execute(query("raw/load")).fetchall()
     return [RawJob(*row) for row in rows]
+
+
+def load_raw_for(org_name: str) -> list[RawJob]:
+    with connect() as con:
+        rows = con.execute(query("raw/load_org"), (org_name,)).fetchall()
+    return [RawJob(*row) for row in rows]
+
+
+def job_versions() -> dict[str, int]:
+    """{org name: a number that changes whenever its raw or clean jobs do}"""
+    with connect() as con:
+        return dict(con.execute(query("raw/versions")).fetchall())
