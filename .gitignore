@@ -53,3 +53,4 @@ Thumbs.db
 /data/user/
 /data/*.db*
 /notes/
+/scripts/admin/

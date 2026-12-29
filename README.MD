@@ -14,15 +14,21 @@ The design choices below follow from these.
 
 ## How To
 
-### Load the starter data
+### Set up starter data for someone else
 
-To add the starter companies and filters, run this from `backend/`:
+Run these from the project folder.
 
 ```sh
-uv run sonar sql -f ../scripts/seed.sql
+python3 scripts/initalize.py
 ```
 
-These will help you get up and running and can easily be removed later.
+The starter file holds your companies and "All Companies" filters. `initialize.py` creates the database and does nothing if one already exists.
+
+### Zip the project for AI review
+
+```sh
+python3 scripts/export_for_review.py
+```
 
 ### Back up or move your data
 
