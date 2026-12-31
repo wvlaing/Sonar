@@ -1,0 +1,12 @@
+services:
+  sonar:
+    build: .
+    image: sonar
+    container_name: sonar
+    restart: unless-stopped # comes back after crashes and reboots
+    ports:
+      - "8000:8000" # left side is the port you browse to
+    environment:
+      REFRESH_MINUTES: "60"
+    volumes:
+      - ./data:/app/data # the database stays on the server, outside the container
